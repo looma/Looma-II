@@ -92,7 +92,6 @@ require_once ('includes/looma-utilities.php');
                 echo '<button class="activity img game" data-class="' . $game_class . '" data-subject="' . $game_subject .
                     '" data-db="' . $db .
                     '" data-id="' . (string) $game['_id'];
-                if (isset($game['ch_id'])) echo '" data-ch="' . $game['ch_id'];
                 if (isset($game['author'])) echo    '" data-author="' . (string) $game['author'];
                 echo    '" data-type="' . $game['presentation_type'] . '"' .
                     '"> ';
@@ -143,7 +142,7 @@ require_once ('includes/looma-utilities.php');
                 }
             };
 
-            if ($game_subject === 'math') {
+            if ($game_subject === 'math' && (int)substr($game_class,5) <= 4) {
                 //makeActivityButton();
                 echo '<button class="activity img game" data-class="' . $game_class . '" data-subject="' . $game_subject .
                     '" data-type="arith"> ';

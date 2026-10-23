@@ -28,7 +28,7 @@ logFiletypeHit('map');
 
 <div id="main-container-horizontal">
         <!--<h1 id = 'title'> Map </h1>-->
-        <div class="viewer" id="fullscreen">
+        <div class="viewer keyboard" id="fullscreen">  <!-- "keyboard": map search box is added later by looma-map.js, so have looma-keyboard.js watch for it -->
                 <?php include ('includes/looma-control-buttons.php');?>
                 <?php
 

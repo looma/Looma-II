@@ -15,24 +15,12 @@ header("Pragma: no-cache");
     //UseCanonicalName On
 //ServerName looma-local
     // Also, Turn on error reporting - only for localhost & test debugging, not on production server or looma box
-    if        ($_SERVER['SERVER_NAME'] === 'learning.cehrd.edu.np') {
-        $LOOMA_SERVER = 'CEHRD';
-        error_reporting(0);
-    } else if ( $_SERVER['SERVER_NAME'] === 'nepal.looma.website') {
-        $LOOMA_SERVER = 'CEHRD';
-        error_reporting(0);
-    } else if ( $_SERVER['SERVER_NAME'] === '54.213.0.169') {
-        $LOOMA_SERVER = 'CEHRD';
-        error_reporting(0);
-    } else if ($_SERVER['SERVER_NAME'] === 'looma.website') {
+    if         ($_SERVER['SERVER_NAME'] === 'looma.website') {
         $LOOMA_SERVER = 'looma';
         error_reporting(0);
-    } else if ( $_SERVER['SERVER_NAME'] === 'india.looma.website') {
-        $LOOMA_SERVER = 'INDIA';
+    } else if ( $_SERVER['SERVER_NAME'] === 'preview.looma.website') {
+        $LOOMA_SERVER = 'preview';
         error_reporting(0);
-    } else if ( $_SERVER['SERVER_NAME'] === 'india.looma') {
-         $LOOMA_SERVER = 'INDIA';
-         error_reporting(0);
     } else if ( $_SERVER['SERVER_NAME'] === 'test.looma.website') {
         $LOOMA_SERVER = 'test';
         error_reporting(E_ALL);

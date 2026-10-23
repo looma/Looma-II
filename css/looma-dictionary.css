@@ -60,10 +60,19 @@ button#submit {
     font-size: 11vh;
     font-weight:bolder;
 }
+/* stack the page vertically so #definitionDisplay gets the leftover height and scrolls if the definition doesn't fit */
+#fullscreen {
+    display:flex;
+    flex-direction:column;
+}
+
 #definitionDisplay{
     text-align: center;
     font-size: 3em;
     font-weight:bolder;
+    flex:1 1 0;
+    min-height:0;
+    overflow-y:auto;
 }
 
 #definition.largeWord { font-size:7vh;}

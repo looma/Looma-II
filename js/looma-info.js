@@ -23,16 +23,24 @@ $(document).ready(function () {
     $('#log-viewer').click(function(event){window.open('activity',"_self");});
     $('#system_info').click(function(event){ $('#advanced_info').toggle();});
     
-    //  the attribution logos on looma-info page are live links to websites
-    //  check if online before following these links to avoid 404 or network timeout
+    //  the attribution logos (and footer links) on looma-info page point to outside websites
+    //  don't open them - a browser window would let students go anywhere on the internet -
+    //  instead show a LOOMA popup with the logo (or link text) and the web address as plain text
     $('a').click(function(event){
-            if (navigator.onLine) {
-                var target = event.currentTarget.href;
-                window.open(target,'popup','width=540, height=400, top=200, left=270');
-            }
-    
         event.preventDefault();
-        });
+
+        var $link = $(event.currentTarget);
+        var href = $link.attr('href') || '';
+        var address = href.replace(/^mailto:/, '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        var $img = $link.find('img').first();
+
+        var $msg = $('<div class="link-info"></div>');
+        if ($img.length) $('<img draggable="false" class="link-info-logo">').attr('src', $img.attr('src')).appendTo($msg);
+        else             $('<div class="link-info-name"></div>').text($link.text()).appendTo($msg);
+        $('<div class="link-info-address"></div>').text(address).appendTo($msg);
+
+        LOOMA.alert($msg.prop('outerHTML'));
+    });
         
         //using jquery.easy-ticker.js
         $('#credits').easyTicker({

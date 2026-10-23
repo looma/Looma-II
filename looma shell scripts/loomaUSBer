@@ -11,6 +11,8 @@
 #  used to update a USB memory stick from the 'archive' version of Looma
 #  on RSYNC.NET, including new code, database & content
 #
+#   NOTE: format the USB with EXT4 filesystem (linux). FAT and exFAT get errors on filenames containing '?' or ':'
+#
 #   loomaUSB can be called with a parameter "dryrun" in which case the transfers are not performed,
 #   but 'dry run' instead
 

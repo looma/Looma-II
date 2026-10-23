@@ -116,7 +116,7 @@ $(document).ready (function() {
 
     $('.dropbtn').on('click', function(e){
 
-            var target = $(e.target);   //The element that has been clicked
+            var target = $(this);   //The dropbtn clicked (not e.target, which may be one of its inner language spans)
             var header = $(target).html();
             // prefer the manual Nepali popup text when the toggle is set to native; fall back to English
             var histLang = LOOMA.readStore('language', 'cookie');

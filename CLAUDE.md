@@ -202,3 +202,14 @@ fullscreen is active.
   `$TKW`, `$documentroot`); that's the established pattern here.
 - `looma shell scripts/` holds one-off `mongosh`/shell content-migration scripts and data files from
   past bulk imports — useful as precedent for data surgery, not part of the running app.
+
+# Writing style
+
+Use ASD-STE100 (Simplified Technical English) for all technical writing and documentation in this project:
+- Use only approved vocabulary — one word, one meaning, one part of speech.
+- Short sentences: max ~20 words for instructions, ~25 for descriptions.
+- Active voice, imperative mood for instructions ("Remove the cover," not "The cover should be removed").
+- One instruction per sentence.
+- Present tense for facts and descriptions.
+- Avoid noun clusters over 3 words; avoid gerunds used as nouns/adjectives.
+- Number procedural steps.

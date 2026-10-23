@@ -366,6 +366,7 @@ function forDestination(text) {
  * Copy the keyboard's text into the box the student is filling in.
  * An activity in a frame watches its inputs to check answers as they are typed, and
  * jQuery's .val() is silent, so also send the events the activity is listening for.
+ * A page input with class 'keyboard-events' gets the same events.
  */
 function writeDestination() {
     if (!isInput(destination) || !temporaryDestination) return;
@@ -373,7 +374,8 @@ function writeDestination() {
     if (isTextArea()) destination.html(forDestination(temporaryDestination.html()));
     else              destination.val (forDestination(temporaryDestination.val()));
 
-    if (!inFrame()) return;
+    // page inputs that search as you type (e.g. the map search box) opt in with class 'keyboard-events'
+    if (!inFrame() && !destination.hasClass('keyboard-events')) return;
 
     var input = destination[0];
     var frameWindow = input.ownerDocument.defaultView || window;

@@ -175,3 +175,9 @@ span {
     grid-column: left / middle-right;
     line-height:0.5em;
 }
+
+/* popup shown when a logo / outside link is clicked (looma-info.js) */
+.link-info { text-align: center; padding: 1vh 1vw; }
+.link-info-logo { max-height: 15vh; max-width: 30vw; margin-bottom: 2vh; }
+.link-info-name { font-size: 3vh; margin-bottom: 2vh; }
+.link-info-address { font-size: 2.6vh; overflow-wrap: anywhere; user-select: text; }

@@ -103,6 +103,11 @@
     border-bottom: 1px solid #f0f0f0;
 }
 .looma-map-search-results li:last-child { border-bottom: none; }
+/* While the results list is open, draw the top-left corner (search) above
+   the bottom-left toggles. Toggled by showList() in looma-map.js. */
+.leaflet-top.leaflet-left.looma-map-search-open {
+    z-index: 1001;
+}
 .looma-map-search-results li:hover {
     background: #f4f6fa;
     color: var(--looma-blue, #091F48);
@@ -719,7 +724,13 @@ input[type="radio"]{
 
 button#fullscreen-control {
     display:inline-block;
-    right:1vw;
+    right:2vw;
+}
+
+button.show-keyboard {
+    display:inline-block;
+    right:2vw;
+    bottom: 22vh;
 }
 
 @keyframes blinker {
@@ -790,7 +801,6 @@ screen and (max-device-width:768px) and (orientation:landscape) {    .info {font
 button.speak,
 button.looma-assistant,
 button.lookup,
-button.captions,
-button.show-keyboard {
+button.captions {
     right: calc(min(470px, 36vw) + 1.5vw) !important;
 }

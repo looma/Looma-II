@@ -89,18 +89,20 @@ Description: Creates history timelines with search, scroll, lookup, speech, and 
                   $id1 = "";
                   $id2 = "";
 
+                   // curated popup text is stored wrapped in single quotes ("'...'"), editor-saved text is not,
+                   // so strip any wrapping quotes and always emit a properly quoted, escaped attribute
                    if(isset($event['popup'][0])) {
-                        $msg = 'data-msg=' .  $event['popup'][0] ;
+                        $msg = 'data-msg="' . htmlspecialchars(trim($event['popup'][0], "'"), ENT_QUOTES) . '"';
                         // manual Nepali popup text; JS falls back to data-msg when absent
                         if(isset($event['npopup'][0]) && $event['npopup'][0] !== '')
-                             $msg .= ' data-nmsg=' . $event['npopup'][0];
+                             $msg .= ' data-nmsg="' . htmlspecialchars(trim($event['npopup'][0], "'"), ENT_QUOTES) . '"';
                    }
 
-                  if(isset($event['popup'][1]))
-                        $id1 = 'data-id1=' . $event['popup'][1];
+                  if(isset($event['popup'][1]) && $event['popup'][1] !== '')
+                        $id1 = 'data-id1="' . htmlspecialchars($event['popup'][1], ENT_QUOTES) . '"';
 
-                  if(isset($event['popup'][2]))
-                        $id2 = 'data-id2='. $event['popup'][2];
+                  if(isset($event['popup'][2]) && $event['popup'][2] !== '')
+                        $id2 = 'data-id2="' . htmlspecialchars($event['popup'][2], ENT_QUOTES) . '"';
 
                   // up to 2 Library images shown inline in the popup (looma-edit-history.js)
                   $imgs = "";

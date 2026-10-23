@@ -128,8 +128,8 @@ foreach ($chapters as $ch) {
                                       data-class='$class'
                                       data-subject='$subject'
                                       data-source='$source'
-
-                                      data-zoom='2.1'
+                         // on Looma Box, opening chapter PDFs with zoom=2.75 displays full width
+                                      data-zoom='2.75'
                                       data-len='$ch_len'
                                       data-page='$ch_pn'>
                                       $ch_dn
@@ -208,6 +208,8 @@ foreach ($chapters as $ch) {
 
 ////////// NEPALI chapter ///////////
     // display chapter button for 2nd [native] textbook, if any
+
+    // on Looma Box, opening chapter PDFs with zoom=2.75 displays full width
     if ($tb_nfn && $ch_npn) { echo "<button class='$nch_ft np-chapter'
                                     data-lang='np'
                                     data-fn='$tb_nfn'
@@ -217,8 +219,7 @@ foreach ($chapters as $ch) {
                                     data-class='$class'
                                     data-subject='$subject'
                                     data-source='$source'
-
-                                    data-zoom='2.3'
+                                    data-zoom='2.75'
                                     data-len='$ch_nlen'
                                     data-page='$ch_npn'>
                                     $ch_ndn

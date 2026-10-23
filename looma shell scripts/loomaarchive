@@ -71,7 +71,7 @@ if [[ "$1" == "release" || "$1" == "preview" ]]; then
     echo "will archive to \"$1\" folder on Looma Update Server"
 else
     echo "ERROR: unrecognized parameter \"$1\". Call with 'loomaarchive release' or 'loomaarchive preview'"
-    return
+    exit 1
 fi
 
 echo
@@ -113,7 +113,7 @@ elif [[ "$1" == "preview" ]]; then
     codedestination="58189@usw-s008.rsync.net:preview/Looma"
 else
     echo "parameter $1 not recognized. use 'release' or 'preview' as first paramter"
-    return
+    exit 1
 fi
 SECONDS=0
 
@@ -134,6 +134,9 @@ then
     echo "FINISHED dryrun"
 else
    timestamp "/usr/local/var/www/Looma"
+
+    #NOTE: MacOS 'rsync' ignores "--chmod" option!!!. so we set all file permissions to u-rwX,go-rX before syncing
+    chmod -R 'u=rwX,go=rX' $codesource
 
    rsync -rtvz -i            --delete --perms --times \
    --chmod=u=rwX,go=rX   --progress   \
@@ -167,12 +170,15 @@ echo
 if [[ $2 = "dryrun" ]]
 then
     echo "NOTE: dryrun"
-    rsync -rtvz  --dry-run --delete --perms --chmod=u=rwX,go=rX  \
+    rsync -rtvz  --dry-run --delete --perms --chmod=u=rwX,go=rX \
     --exclude ".[!.]*" --delete \
     -e "ssh -i ~/.ssh/id_rsa" $contentsource  $contentdestination
     echo "FINISHED dryrun"
 else
     timestamp $contentsource
+
+    #NOTE: MacOS 'rsync' ignores "--chmod" option!!!. so we set all file permissions to u-rwX,go-rX before syncing
+    chmod -R 'u=rwX,go=rX' $contentsource
 
     rsync -rtvz            --delete --perms --chmod=u=rwX,go=rX   \
     --exclude ".[!.]*" --delete \

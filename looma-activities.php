@@ -323,9 +323,11 @@ $foundActivity;
     }
 
     if ($subject !== "math") {
-        if (intval($gradenumber) <= 4 ) { //button for vocabulary picture matching game
-
-            // need to check here if this chapter has any words with pictures in dictionary
+        //button for vocabulary picture matching game
+        //  show it only if this chapter has enough dictionary words with pictures to play
+        //  [the game itself asks for 5 words, with a ch_id prefix match, so it finds at least these]
+        $minPictureWords = 3;
+        if (intval($gradenumber) <= 4  && count(wordList($ch_id, true)) >= $minPictureWords) {
 
             echo "<td>";
 

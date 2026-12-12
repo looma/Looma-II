@@ -352,7 +352,7 @@ function openPage(item, collection, url) {
            // comeback = true;
            // LOOMA.setStore('lesson-plan-index', $(item).index()+1,'session');
 
-    $('#fullcreen-control').show();
+    $('#fullscreen-control').show();
 
           //  $('#viewer').append($("<iframe id='iframe' src='" + url + "?id=" + id + "&toolbar=no"));
             if ( url === 'slideshow')

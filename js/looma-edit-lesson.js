@@ -1,6 +1,6 @@
 /*
 LOOMA javascript file
-Filename: looma-edit-lessonOLD.js
+Filename: looma-edit-lesson.js
 Description: version 1 [SCU, Spring 2016]
              version 2 [skip, Fall 2016]
              version 3 [skip, MAR 2021, NEW lesson pre-configured from template]
@@ -921,14 +921,14 @@ function removeTimelineElement (elem) {
     var $neighbor = $thisElement.prev();
     $('#timeline').animate( { scrollLeft: $thisElement.outerWidth(true) * ( $(elem).closest('.activityDiv').index() - 4 ) }, 100);
     $thisElement.remove();
-    if ($neighbor)
+    if ($neighbor.length !== 0)
         preview($neighbor);
     else
         preview($timeline.first());
 
     renumberTimeline();
 
-``} // end removeTimelineElement()
+} // end removeTimelineElement()
 
 function getSorted(selector, attrName) {
     return $($(selector).toArray().sort(function(a, b){

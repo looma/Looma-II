@@ -1,14 +1,18 @@
 CHANGE LOG FOR LOOMA
 
+2026 12
+- version 7.5 DEC 2026
+- fixed all CH_ID regular expressions to refer to one master pattern in includes/looma-ch_id.php
+
 2026 11
 - version 7.4f NOV 2026
 - added rivers to Nepal Map
-'
+
 2026 10
 - version 7.4e OCT 2026
 - 500+ new resources, 400+ new games, 500+ new resource-chapter assignments
 - fixed city maps and world topo map bugs
-- fixed permissionsproblems on loomaarchive/loomaUSB/loomaupdate
+- fixed permissions problems on loomaarchive/loomaUSB/loomaupdate
 - changed default chapter display width to fill the page
 
 2026 07

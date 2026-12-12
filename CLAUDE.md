@@ -46,14 +46,7 @@ curl -s -b "source=looma-laptop;theme=looma-laptop" "http://localhost/looma-epaa
 
 ### Docker (what README.md documents for other people)
 
-```bash
-./looma build      # == make all; builds loomaweb + loomadb images
-./looma run        # docker compose up -d
-./looma status
-./looma shutdown
-make shell-web     # or: docker exec -ti looma-web /bin/bash
-make logs-web
-```
+Commands: see README.md and Makefile.
 
 Web on `localhost:48080`, MongoDB on `localhost:47017`. `docker-compose.yml` bind-mounts the repo plus
 `../content`, `../maps2018`, `../ePaath` read-only. The container sets `DOCKER=1`, which
@@ -74,18 +67,6 @@ Releases: bump `includes/looma-version` (a one-line string, displayed on `/info`
 ### Every page has the same skeleton
 
 `looma-template.php` is the canonical example; copy it when adding a page.
-
-```php
-<?php $page_title = '...'; include('includes/header.php');   // cookies, $LOOMA_SERVER, CSS, translate, logging
-      require_once('includes/looma-utilities.php'); ?>       // makeButton(), thumbnail(), keyword() helpers
-<body>
-  <div id="main-container-horizontal"><div id="fullscreen"> ...page body, PHP-generated... </div></div>
-  <?php include('includes/toolbar.php');      // global nav
-        include('includes/js-includes.php');  // jQuery, looma-utilities.js, looma.js, screenfull, keyboard
-  ?>
-  <script src="js/looma-<page>.js"></script>
-</body>
-```
 
 `includes/header.php` derives a global `$LOOMA_SERVER` from `$_SERVER['SERVER_NAME']`
 (`looma.website`, `learning.cehrd.edu.np` → `CEHRD`, `india.looma.website` → `INDIA`,

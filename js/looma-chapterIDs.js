@@ -37,7 +37,6 @@ $(document).ready(function() {
     
  // change the following code to lookup the query in mongo
     $('#ch_id').change(function() {
-      //  if (this.value.match(LOOMA.CH_IDregex)) $('#legal').text('legal'); else $('#legal').text('NOT legal');return false;
     
         $ajaxRequest = $.post("looma-database-utilities.php",
             {cmd:'chapterExists',collection:'chapters',_id:this.value},

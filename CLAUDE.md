@@ -129,8 +129,8 @@ An `activities` document is a lightweight pointer/button record. Common fields:
 | `ch_id` | chapter this is registered to |
 
 Chapters are keyed by `ch_id` as `_id` (e.g. `5M01`, `3M05.01`): grade + subject code
-(`EN M S SS N H V CS`, `a` suffix for "additional") + chapter number. The regex lives in
-`js/looma-utilities.js` as `LOOMA.CH_IDregex`.
+(`EN SF SS S M N H`) + chapter number, optional `.NN`. The one pattern is `CH_ID_PATTERN` in
+`includes/looma-ch_id.php`; PHP uses `CH_ID_REGEX`, JS uses `LOOMA.CH_IDexact` / `LOOMA.CH_IDregex`.
 
 Lessons hold an ordered `data[]` timeline whose entries are either inline rich-text
 (`{ft:'inline', html, nepali}`) or references (`{collection:'activities', id:'<oid>'}`).

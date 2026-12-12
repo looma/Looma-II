@@ -146,7 +146,7 @@ function validateForm(e) {
 
     if(chapter_id != null)
     {
-        if(/^[1-8](EN|S|M|SS|N)[0-9]{2}$/.test(chapter_id.value)|| /^[1-8](EN|S|M|SS|N)[0-9].[0-9]{2}$/.test(chapter_id.value) || chapter_id.value == "")
+        if(LOOMA.CH_IDexact.test(chapter_id.value) || chapter_id.value == "")
         {
             LOOMA.removeErrorMessage('chapter_id');
         }

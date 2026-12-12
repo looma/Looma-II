@@ -1295,7 +1295,7 @@ changeVoice : function(newvoice) { //voice change button has been pressed
 
     // format for CH_IDs is "1M01" or "9SS02.09", etc  one letter grade in {1..8}, one or two letter subject
     // in {M, EN, S, NP, SS} optional two-digit unit number with ".", required two-digit chapter number
-    // regex: /^[1-8](M|N|S|SS|EN|H|V)([0-9][0-9]\.)?[0-9][0-9]$/g
+    // regex: LOOMA.CH_IDexact   [pattern: includes/looma-ch_id.php]
 
 ch_id   :  function (grade, subject, unit, chapter) {
 
@@ -1329,7 +1329,7 @@ ch_id   :  function (grade, subject, unit, chapter) {
     },
 
     //LOOMA parseCH_ID(s)
-    //  m=s.match(/^([1-8])(M|N|S|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/);
+    //  m=s.match(LOOMA.CH_IDexact);   [pattern: includes/looma-ch_id.php]
     //  then if m != null, m[0] is the ch_id,
     //                     m[1] is the class digit,
     //                     m[2] is the subj letter(s),
@@ -1349,16 +1349,13 @@ ch_id   :  function (grade, subject, unit, chapter) {
             EN: "English",
             N:  "Nepali",
             M:  "Math",
-            Ma:  "Math",
             S:  "Science",
-            Sa:  "Science",
+            SF: "Serofero",
             SS: "SocialStudies",
-            SSa: "SocialStudies",
-            H:  "Health",
-            V:  "Vocation"};
+            H:  "Health"};
 
         if (ch_id) {
-            var pieces = ch_id.toString().match(/^([1-9]|10)(Ma|M|N|Sa|S|SSa|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/);
+            var pieces = ch_id.toString().match(LOOMA.CH_IDexact);
 
             if (pieces) {
                 elements['currentGradeNumber'] = pieces[1];
@@ -2039,9 +2036,9 @@ LOOMA.download = function (name, path) {
      }; //end redirect()
 
 
-    //OLD LOOMA.CH_IDregex = /^([1-9]|10)(EN|S|M|SS|N|H|V)[0-9]{2}(\.[0-9]{2})?$/;
-    //OLD LOOMA.CH_IDregex = /([1-9]|10)(EN|Sa|S|Ma|M|SSa|SS|N|H|V)[0-9]{2}(\.[0-9]{2})?/;
-LOOMA.CH_IDregex = /([1-9]|10|11|12)(EN|ENa|Sa|S|SF|Ma|M|SSa|SS|N|H|V|CS)[0-9]{2}(\.[0-9]{2})?/;   //removed "^" and "$"
+// chapter IDs - the pattern is in includes/looma-ch_id.php; includes/js-includes.php sends it here
+LOOMA.CH_IDexact = new RegExp('^'  + LOOMA_CH_ID_PATTERN + '$');    // a whole, valid ch_id
+LOOMA.CH_IDregex = new RegExp('\\b' + LOOMA_CH_ID_PATTERN + '\\b');  // find a ch_id inside other text
 
 LOOMA.date = function() {return date = new Date().toJSON().slice(0, 10);};
 

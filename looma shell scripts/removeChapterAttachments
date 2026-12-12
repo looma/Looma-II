@@ -11,7 +11,7 @@ var activities;
 var count = 0;
 var changecount = 0;
 var changed = false;
-var CH_IDregex = /^([1-9]|10|11|12)(EN|ENa|Sa|S|SF|Ma|M|SSa|SS|N|H|V|CS)[0-9]{2}(\.[0-9]{2})?/;
+var CH_IDregex = /^([1-9]|1[0-2])(EN|SF|SS|S|M|N|H)([0-9]{2})(\.[0-9]{2})?/;
 
 // replace this array with list of textbook prefixes to be deleted
 var deletedbooks =
@@ -59,7 +59,7 @@ while (activities.hasNext()) {
              act.ch_id[index] = 'y' + act.ch_id[index];
            };
     };
-    
+
     if (Array.isArray(act.nch_id)) for (let index in act.nch_id) {
             //print(' nch_id ' + act.nch_id[index] + ' has prefix ' + prefix(act.nch_id[index]));
         print('nDN is ' + act.ndn);

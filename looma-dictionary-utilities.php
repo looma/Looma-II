@@ -33,6 +33,7 @@ $page_title = 'Looma';
  *
  */
 include ('includes/mongo-connect.php');
+require_once ('includes/looma-ch_id.php');   // CH_ID_REGEX
 function keyIsSet($key, $array) { return isset($array[$key]);} //compatibility shiv for php 5.x "keyIsSet()"
 
 $DEFAULT_NUM = 25;
@@ -162,22 +163,27 @@ if (isset($_REQUEST["cmd"])) {
 
 			$classes =  array('class1','class2','class3','class4', 'class5', 'class6',
 							  'class7','class8','class9','class10','class11','class12');
-			$subjects = array('english','english optional','math','math optional','social studies','moral education',
-							  'science', 'science optional','nepali','serofero','health', 'vocation','computer');
-			$prefixes['english'] = 'EN'; $prefixes['english optional'] = 'ENa'; $prefixes['math'] = 'M';
-			$prefixes['math optional'] = 'Ma'; $prefixes['science'] = 'S'; $prefixes['science optional'] = 'Sa';
-			$prefixes['serofero'] = 'SF'; $prefixes['nepali'] = 'N'; $prefixes['health'] = 'H';
-			$prefixes['social studies'] = 'SS'; $prefixes['moral education'] = 'SSa';
-			$prefixes['vocation'] = 'V'; $prefixes['computer'] = 'CS';
+			// every subject here must have an entry in $prefixes below
+			$subjects = array('english','math','social studies','science','nepali','serofero','health');
+			$prefixes['english'] = 'EN';
+			//$prefixes['english optional'] = 'ENa';
+			$prefixes['math'] = 'M';
+			//$prefixes['math optional'] = 'Ma';
+			$prefixes['science'] = 'S';
+			//$prefixes['science optional'] = 'Sa';
+			$prefixes['serofero'] = 'SF';
+			$prefixes['nepali'] = 'N';
+			$prefixes['health'] = 'H';
+			$prefixes['social studies'] = 'SS';
+			//$prefixes['moral education'] = 'SSa';
+			//$prefixes['vocation'] = 'V';
+			//$prefixes['computer'] = 'CS';
 
 			// if the parameter ch_id has been set, if it has been set and is valid
 			// it will override class and subject parameters
 
-			$legalCH_IDregex = '/^([1-9]|10|11|12)(EN|ENa|Sa|S|SF|Ma|M|SSa|SS|N|H|V|CS)[0-9]{2}(\.[0-9]{2})?/';
-			// NOTE: see looma-utilities.js for the latest ch_id regex
-
 			if (isset($_REQUEST["ch_id"]) &&
-				(preg_match($legalCH_IDregex, $_REQUEST["ch_id"]))) {
+				(preg_match(CH_ID_REGEX, $_REQUEST["ch_id"]))) {
 				$query_id = $_REQUEST["ch_id"];
 				if (preg_match( '/\d+([a-zA-Z]+)\d/', $query_id,$matches))
 					$prefix = $matches[1];
@@ -187,8 +193,11 @@ if (isset($_REQUEST["cmd"])) {
 				$class = substr($class, 5);
 				$subject = isset($_REQUEST["subject"]) && in_array($_REQUEST["subject"], $subjects) ? $_REQUEST['subject'] : '';
 
-				$query_id = $class . $prefixes[$subject];
-				$prefix = $subject ? $prefixes[$subject] : '';
+				$prefix = ($subject && isset($prefixes[$subject])) ? $prefixes[$subject] : '';
+				$query_id = $class . $prefix;
+
+				// no subject: there is no ch_id field to search, so return an empty list
+				if ($prefix === '') { echo json_encode(array()); break; }
 			};
 
 			$list = array();

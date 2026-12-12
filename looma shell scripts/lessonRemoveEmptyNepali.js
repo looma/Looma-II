@@ -33,7 +33,7 @@ while (cursor.hasNext()) {
         delete element.nepali;
         changes++;
     });
-    
+
     if (changes) {
         converted++;
         print("deleted " + changes + " data.nepali fields")

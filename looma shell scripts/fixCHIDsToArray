@@ -3,13 +3,15 @@ var count = 0;
 collection.find( { "ch_id" : { $exists:'true' } }  ).forEach(
   function (x) {
     if (!Array.isArray(x.ch_id)){
-        print (x.dn + ' has CH_ID ' + x.ch_id);
+        var name = (x.dn?x.dn:x.ndn);
+        print (name + ' has CH_ID ' + x.ch_id);
         x.ch_id = [ x.ch_id  ];
         if (param === 'run') collection.updateOne({'_id':x._id},{'$set':{'ch_id':x.ch_id}});
         count++;
     }
   });
-print (' corrected ' + count + ' ch_ids');
+if (param==='run') print (' corrected ' + count + ' ch_ids');
+else print (' DRYRUN: would have corrected ' + count + ' ch_ids');
 print ();
 
 count = 0;

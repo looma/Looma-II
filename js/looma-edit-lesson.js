@@ -1215,7 +1215,7 @@ function lessonnew () {
 //////////////////////////////////////////
 function cloneMasterLesson($chapter) {
     // create a new lesson from lesson "Master" [db="looma"] and insert the requested chapter in the timeline
-    var ch_id = $chapter.text().match(LOOMA.CH_IDregex)[0];
+    var ch_id = $chapter.val();    // the option's value is the ch_id
 
     // First, open the "Master" lesson
     $.post("looma-database-utilities.php",

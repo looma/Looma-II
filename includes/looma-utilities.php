@@ -19,7 +19,8 @@
 /// bilingual
 /// //////////////////
 
-$ch_idREGEX =  "/^([1-9]|10|11|12)(M|N|S|SF|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/";
+require_once __DIR__ . '/looma-ch_id.php';   // CH_ID_PATTERN, CH_ID_REGEX
+
 $subjects = array (
     "M"  => "Math",
     "EN" => "English",
@@ -28,17 +29,16 @@ $subjects = array (
     "SF" => "Serofero",
     "SS" => "SocialStudies",
     "H"  => "Health",
-    "V"  => "Vocation",
 );
 
 function ch_idToClass ($ch_id) {
-    preg_match ( "/^([1-9]|10|11|12)(M|N|S|SF|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/" , $ch_id , $matches );
+    preg_match ( CH_ID_REGEX , $ch_id , $matches );
     return "Class" . $matches[1];
 };
 
 function ch_idToSubject ($ch_id) {
     global $subjects;
-    preg_match ( "/^([1-9]|10|11|12)(M|N|S|SF|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/" , $ch_id , $matches );
+    preg_match ( CH_ID_REGEX , $ch_id , $matches );
     return $subjects[ $matches[2] ];
 };
 
@@ -76,7 +76,7 @@ function ch_idToSubject ($ch_id) {
 
         /*** BUG? should return $matches[1] . $matches[2]   ***/
 function prefix ($ch_id) { // extract textbook prefix from ch_id
-    preg_match("/^(([1-9]|10)(Ma|M|N|Sa|S|SSa|SS|EN|H|V))[0-9]/", $ch_id, $matches);
+    preg_match("/^(([1-9]|1[0-2])(M|N|S|SF|SS|EN|H))[0-9]/", $ch_id, $matches);
     return (isset($matches[1]) && $matches[1]) ? $matches[1] : null;
 }
 
@@ -84,7 +84,7 @@ function prefix ($ch_id) { // extract textbook prefix from ch_id
 /*****  ch_idClass   ********/    //^^^^ Not currently used ^^^^
 /****************************/
 function ch_idClass($ch_id) {
-     if (($ch_id) && preg_match ( "/^([1-9]|10)(Ma|M|N|Sa|S|SSa|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/" , $ch_id , $matches ))
+     if (($ch_id) && preg_match ( CH_ID_REGEX , $ch_id , $matches ))
             return $matches[1];
      else return null;
 }  //end function ch_idClass()
@@ -93,7 +93,7 @@ function ch_idClass($ch_id) {
 /*****  ch_idSubject   ******/   //^^^^ Not currently used ^^^^
 /****************************/
 function ch_idSubject($ch_id) {
-    if (($ch_id) && preg_match ( "/^([1-9]|10)(Ma|M|N|Sa|S|SSa|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/" , $ch_id , $matches ))
+    if (($ch_id) && preg_match ( CH_ID_REGEX , $ch_id , $matches ))
         return $matches[2];
     else return null;
 }  //end function ch_idSubject()

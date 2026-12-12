@@ -157,7 +157,7 @@ function processPDF() {
     //  if NO list of starting page numbers is given, then the provided CH_ID prefix is the full ch_id for this chapter
     //  check if provided prefix is a legal FULL ch_id
     if (!chapterList || chapterList == '') {
-        if(!prefix.match(/^([0-9]|10)(M|S|EN|N|SS|H|V)([0-9][0-9](\.[0-9][0-9])?)$/)) {
+        if(!prefix.match(/^([1-9]|1[0-2])(M|S|SF|EN|N|SS|H)([0-9][0-9](\.[0-9][0-9])?)$/)) {
             progress.text("chapter prefix must be a full CH_ID, like '3M04' or '7SS02.01'");
             finishProcessingPDF();
             return;
@@ -166,7 +166,7 @@ function processPDF() {
     else
     //  if a list of starting page numbers IS given, then the provided CH_ID prefix will have "01", "02" etc added to generate ch_ids
     //  check if provided prefix is a legal PREFIX ch_id
-    if(!prefix.match(/([0-9]|10)(M|S|EN|N|SS|H|V)([0-9][0-9]\.)?$/)) {
+    if(!prefix.match(/([1-9]|1[0-2])(M|S|SF|EN|N|SS|H)([0-9][0-9]\.)?$/)) {
         progress.text("chapter prefix must be a PREFIX CH_ID, like '3M' or '7SS02.'");
         finishProcessingPDF();
         return;
@@ -606,8 +606,7 @@ function edit(type, index) {
     }
     
     //validate EDITs here before commiting them to STAGING dictionary
-    // valid ch_id  with regex   '/^([1-9]|10)(M|N|S|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/'
-    if ((type=='ch_id') && !elem.val().match(/^([1-9]|10)(M|N|S|SS|EN|H|V)([0-9][0-9])(\.[0-9][0-9])?$/)) {
+    if ((type=='ch_id') && !elem.val().match(/^([1-9]|1[0-2])(M|N|S|SF|SS|EN|H)([0-9][0-9])(\.[0-9][0-9])?$/)) {
         LOOMA.alert('invalid Chapter ID (ch_id)');
         $("#menuArea, #viewArea, #officialViewer").removeClass("disableButtons");
         return;

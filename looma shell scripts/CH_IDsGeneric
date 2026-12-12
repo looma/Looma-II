@@ -19,7 +19,7 @@
 var cursor, query, count, changecount, nchangecount, doc, len, generic, matches;
 var ch_set;
 
-var CH_IDregex = /^([1-9]|10|11|12)(EN|Ena|Sa|S|SF|Ma|M|SSa|SS|N|H|V|CS)[0-9]{2}(\.[0-9]{2})?/;
+var CH_IDregex = /^([1-9]|1[0-2])(EN|SF|SS|S|M|N|H)([0-9]{2})(\.[0-9]{2})?/;
 
 var input = 'prefixes.txt'; print ('Importing CH_IDs from ' + input);
 var file = cat(input);  // read  the file (for now, specifying a path doesnt work)
@@ -31,10 +31,10 @@ var prefixes = file.split(/[\r\n]+/);  // split file into array of lines contain
 
     // ignore ft='lesson' activities
     query = {'ft':{'$ne':'lesson'}};
-    
+
     cursor = db.activities.find(query);
     count = 0; changecount = 0; nchangecount = 0;
-    
+
     while (cursor.hasNext()) {
         doc = cursor.next();
         count++;
@@ -43,13 +43,13 @@ var prefixes = file.split(/[\r\n]+/);  // split file into array of lines contain
             print ('converting ' + doc['ch_id']);
             doc['ch_id'] = [doc['ch_id']];
         };
-        
+
         if (doc['ch_id'] && doc['ch_id'].length > 0) {
              len = doc['ch_id'].length;
             for ( var i=0; i<len; i++)
             {
                  matches = doc['ch_id'][i].match(CH_IDregex);
-                
+
                 if (matches && prefixes.includes(matches[1] + matches[2])) {
                     generic = 'x' + doc['ch_id'][i];
                     print ('   - - - changing ch_id ' + doc['ch_id'][i] + ' to  ' + generic + '\"');
@@ -58,13 +58,13 @@ var prefixes = file.split(/[\r\n]+/);  // split file into array of lines contain
                 }
             }
         };
-    
+
         if (doc['nch_id'] && doc['nch_id'].length > 0) {
              len = doc['nch_id'].length;
             for ( var i=0; i<len; i++)
             {
                  matches = doc['nch_id'][i].match(CH_IDregex);
-            
+
                 if (matches && prefixes.includes(matches[1] + matches[2])) {
                     generic = 'x' + doc['nch_id'][i];
                     print ('   - - - changing nch_id ' + doc['nch_id'][i] + ' to ' + generic + '\"');
@@ -75,9 +75,9 @@ var prefixes = file.split(/[\r\n]+/);  // split file into array of lines contain
         };
 
        if (param === 'run') db.activities.replaceOne({_id:doc._id}, doc);
- 
+
 };
-    
+
     print();
     print(' + + + checked ' + count +        ' activities');
     print(' + + + changed ' + changecount +  ' english [ch_id] activities');

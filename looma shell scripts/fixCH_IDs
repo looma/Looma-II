@@ -12,7 +12,7 @@
 var cursor, count, fixcount, doc, output;
 var ch_set;
 // need to remove "", null, undefined, and illegal ch_id's (e.g. text like "People")
-var CH_IDregex = /([1-9]|10|11|12)(EN|Ena|Sa|S|SF|Ma|M|SSa|SS|N|H|V|CS)[0-9]{2}(\.[0-9]{2})?/;
+var CH_IDregex = /([1-9]|1[0-2])(EN|SF|SS|S|M|N|H)([0-9]{2})(\.[0-9]{2})?/;
 
 cursor = db.activities.find({});
 count = 0; fixcount = 0;
@@ -27,7 +27,7 @@ while (cursor.hasNext()) {
             //print ('converting ' + doc['ch_id']);
             doc['ch_id'] = [doc['ch_id']];
         };
-        
+
         ch_set = new Set();
         if (doc['ch_id'].length > 0) {
             var len = doc['ch_id'].length;
@@ -44,7 +44,7 @@ while (cursor.hasNext()) {
             }
         };
         //print('ch_set is ' + ch_set + ' len ' + ch_set.length);
-        
+
         if (ch_set.size > 0)  {
             doc['ch_id'] = Array.from(ch_set);
             output  = '...' + doc['dn'] + '...ch_ids ...[' + doc['ch_id'][0];
@@ -57,14 +57,14 @@ while (cursor.hasNext()) {
             delete doc['ch_id'];
         }
     };
-    
+
     if (doc['nch_id'] && doc['ndn']) {
         fixcount++;
         if (!(Array.isArray(doc['nch_id']))) {
             //print ('converting ' + doc['nch_id']);
             doc['nch_id'] = [doc['nch_id']];
         };
-        
+
         ch_set = new Set();
         if (doc['nch_id'].length > 0) {
             var len = doc['nch_id'].length;
@@ -81,7 +81,7 @@ while (cursor.hasNext()) {
             }
         };
         //print('ch_set is ' + ch_set + ' len ' + ch_set.length);
-        
+
         if (ch_set.size > 0)  {
             doc['nch_id'] = Array.from(ch_set);
             output  = '...' + doc['dn'] + '...nch_ids ...[' + doc['nch_id'][0];

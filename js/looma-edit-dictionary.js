@@ -250,12 +250,11 @@ function saveEntry() {
     if (en == "" || part == "" || def == "") {
         LOOMA.alert("'en' 'part' and 'definition' fields must be completed", null, true);
     }
+    else if (ch_id !== "" && !LOOMA.CH_IDexact.test(ch_id)) {
+        LOOMA.alert("Invalid ch_id", null, true);
+    }
     else {
         try {
-            if (ch_id !== "") {
-                // checks if ch_id is valid and throws an error if invalid
-                var validate = ch_id.match(LOOMA.CH_IDregex).length;
-            }
             var selected = [id, en, np, part, plural, rw, ch_id, def];
             LOOMA.dictionaryUpdate(selected, doNothing, fail);
             $("#input").val(en);

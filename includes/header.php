@@ -62,6 +62,10 @@ header("Pragma: no-cache");
 */
     print "<!DOCTYPE html>";
 
+    // a page that can be served from any folder (e.g. looma-404.php) sets $base_href = '/'
+    // so that its relative links (css/, js/, images/) load from the site root
+    if (isset($base_href)) print "<base href='" . htmlspecialchars($base_href, ENT_QUOTES) . "'>";
+
     // display Looma or CEHRD logo and title
     if ($LOOMA_SERVER === 'CEHRD') {
        print "<title>Learning Portal</title>";

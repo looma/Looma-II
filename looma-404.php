@@ -9,6 +9,7 @@ Description: custom 404 page for looma browser if no internet present
 -->
 	<?php
         $page_title = 'Looma 404 ';
+        $base_href = '/';   // this page is shown for missing files in any folder
         include ('includes/header.php');
     ?>
     <link rel="stylesheet" href="css/looma-404.css">
@@ -29,5 +30,4 @@ Description: custom 404 page for looma browser if no internet present
     	<?php include ('includes/js-includes.php'); ?>
 
   </body>
-<?php include ('includes/js-includes.php'); ?>
 </html>

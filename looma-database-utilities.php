@@ -1204,8 +1204,7 @@ require_once('includes/looma-utilities.php');
             $subjectcodes = array(
                 'science' => 'S',   'math' => 'M',              'english' => 'EN',
                 'nepali' => 'N',    'social studies' => 'SS',   'health' => 'H',
-                'vocation' => 'V',  'moral education' => 'SSa', 'science optional' => 'Sa',
-                'math optional' => 'Ma');
+                'serofero' => 'SF');
 
            // if (isset($_REQUEST['search-term'])) $dn = $_REQUEST['search-term']; else $dn = null;
             if (isset($_REQUEST['chapter-language'])) $lang = $_REQUEST['chapter-language']; else $lang = 'en';
@@ -1268,7 +1267,9 @@ require_once('includes/looma-utilities.php');
                     $d['lang'] = $lang;
 
                     // only send back chapters that are in "$lang" language ('en' or 'np')
-                    if      ($lang === 'en' && isset($d['dn'])  && $d['dn'] !== '') $result[] = $d;
+                    // English also needs an English textbook PDF - some books are Nepali-only
+                    $hasEnglishPDF = $textbook && isset($textbook['fn']) && $textbook['fn'] !== '';
+                    if      ($lang === 'en' && isset($d['dn'])  && $d['dn'] !== '' && $hasEnglishPDF) $result[] = $d;
                     else if ($lang === 'np' && isset($d['ndn']) && $d['ndn'] !== '') $result[] = $d;
                     else if ($lang === 'both') $result[] = $d;
                 }

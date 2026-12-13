@@ -276,14 +276,16 @@ $foundActivity;
 
 
     //echo "grade is " . $grade . ", subject is " . ucfirst($subject) . ", ch_id is " . $ch_id;
+    // a vocabulary game button shows only if its game will have at least this many words to play
+    //  [each game asks for 5 words; the dictionary games match the ch_id as a prefix, so they find
+    //   at least the words that wordList() finds here with an exact ch_id match]
+    $minGameWords = 4;
+
     //  Nepali chapters use their np/ keyword file (named "<ch_id>-np.keywords"); everything else uses en/
-    //  build the path the same way getKeyVocabulary does (ch_idToClass/ch_idToSubject) so the
-    //  button check and the game's file fetch always agree on the class/subject folder names
+    //  keyVocabulary() [includes/looma-utilities.php] is also what the game's getKeyVocabulary uses,
+    //  so the button check and the game always agree
     $kw_lang = ($lang === 'np') ? 'np' : 'en';
-    $kw_suffix = ($kw_lang === 'np') ? '-np' : '';
-    $filename = "../content/chapters/" . ch_idToClass($ch_id) . "/" . ch_idToSubject($ch_id) . "/$kw_lang/$ch_id$kw_suffix.keywords";
-    //echo "filename is " . $filename;
-    if (file_exists($filename) /* && $subject !== "math" */ && substr($ch_id, -3) !== '.00') {
+    if (substr($ch_id, -3) !== '.00' && count(keyVocabulary($ch_id, $kw_lang)) >= $minGameWords) {
 
 
         echo "<td>";
@@ -322,12 +324,10 @@ $foundActivity;
         nextButton();
     }
 
-    if ($subject !== "math") {
+    if ($subject !== "math" && intval($gradenumber) <= 4) {
         //button for vocabulary picture matching game
         //  show it only if this chapter has enough dictionary words with pictures to play
-        //  [the game itself asks for 5 words, with a ch_id prefix match, so it finds at least these]
-        $minPictureWords = 4;
-        if (intval($gradenumber) <= 4  && count(wordList($ch_id, true)) >= $minPictureWords) {
+        if (count(wordList($ch_id, true)) >= $minGameWords) {
 
             echo "<td>";
 
@@ -345,8 +345,15 @@ $foundActivity;
             echo "</td>";
             $foundActivity = true;
             nextButton();
-        } else {  // grade > 4
+        }
+    }
 
+    if ($subject !== "math" && intval($gradenumber) > 4) {
+        // spoken vocabulary and translation games use this chapter's dictionary words ($words, above)
+        //  the translation game also needs the Nepali word
+        $nepaliWords = array_filter($words, function ($word) { return !empty($word['np']); });
+
+        if (count($words) >= $minGameWords) {
             echo "<td>";
             echo "<a href='looma-game.php?type=speak&class=" . $grade . "&subject=" . $subject . "&ch_id=" . $ch_id . "'>";
             echo "  <button class='activity play img'>";
@@ -357,8 +364,10 @@ $foundActivity;
 
             echo "</td>";
             $foundActivity = true;
-           nextButton();
+            nextButton();
+        }
 
+        if (count($nepaliWords) >= $minGameWords) {
             echo "<td>";
             echo "<a href='looma-game.php?type=translate&class=" . $grade . "&subject=" . $subject . "&ch_id=" . $ch_id . "'>";
             echo "  <button class='activity play img'>";

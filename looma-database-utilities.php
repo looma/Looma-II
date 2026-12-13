@@ -1711,18 +1711,14 @@ require_once('includes/looma-utilities.php');
           ///////////////////////////////////////////
               case "getKeyVocabulary":
                   //echo "in get key vocabulary";
+                  //  keyVocabulary() [includes/looma-utilities.php] reads the file, unwraps {"...": [...]}
+                  //  and keeps only usable entries. Nothing usable: send "file not found" (not JSON),
+                  //  so that the game reports "Game not found"
                   $lang = (isset($_REQUEST['lang']) && $_REQUEST['lang'] === 'np') ? 'np' : 'en';
-                  $suffix = ($lang === 'np') ? '-np' : '';   // np files are named "<ch_id>-np.keywords"
-                  $class = ch_idToClass($ch_id);
-                  //echo "class is " . $class;
-                  $subject = ch_idToSubject($ch_id);
-                  //echo "subject is " . $subject;
-                  $file = "../content/chapters/$class/$subject/$lang/$ch_id$suffix.keywords";
+                  $keywords = keyVocabulary(isset($ch_id) ? $ch_id : '', $lang);
 
-                  //echo "keyword file is " . $file;
-
-                  if (file_exists($file)) echo file_get_contents($file);
-                  else                             echo "file not found";
+                  if (count($keywords) > 0) echo json_encode($keywords);
+                  else                      echo "file not found";
                   return;
 
 

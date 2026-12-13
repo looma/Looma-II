@@ -42,6 +42,33 @@ function ch_idToSubject ($ch_id) {
     return $subjects[ $matches[2] ];
 };
 
+/****************************/
+/*****  keyVocabulary   *****/
+/****************************/
+// the key vocabulary list of a chapter, read from its .keywords file
+//    $lang 'np' reads "<ch_id>-np.keywords" in np/, else "<ch_id>.keywords" in en/
+//    returns the entries that have a word and a definition in that language [en/def or np/ndef]
+//    returns an empty array if the file is missing or is not valid JSON
+//    NOTE: some files hold the list inside an object, e.g. {"vocab_words": [...]} - that list is used
+function keyVocabulary ($ch_id, $lang) {
+    if (!preg_match(CH_ID_REGEX, $ch_id)) return array();
+    $lang   = ($lang === 'np') ? 'np' : 'en';
+    $suffix = ($lang === 'np') ? '-np' : '';
+    $file = "../content/chapters/" . ch_idToClass($ch_id) . "/" . ch_idToSubject($ch_id) . "/$lang/$ch_id$suffix.keywords";
+    if (!file_exists($file)) return array();
+
+    $entries = json_decode(file_get_contents($file), true);
+    if (!is_array($entries)) return array();
+    if (count($entries) === 1 && is_array(reset($entries)) && !isset($entries[0])) $entries = reset($entries);
+
+    $wordField = ($lang === 'np') ? 'np'   : 'en';
+    $defField  = ($lang === 'np') ? 'ndef' : 'def';
+    $list = array();
+    foreach ($entries as $entry)
+        if (is_array($entry) && !empty($entry[$wordField]) && !empty($entry[$defField])) $list[] = $entry;
+    return $list;
+}  //end keyVocabulary()
+
  $icons = array (
      "pdf" => "images/pdf.png",
      "jpeg" => "images/picture.png",

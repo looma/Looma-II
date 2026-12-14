@@ -110,7 +110,7 @@ lines.forEach( function(doc) {
             if (fields[NDN]) activity['ndn'] = fields[NDN];
 
             if (fields[CH_ID1]) insertCh_id(fields[CH_ID1], activity);
-            if (fields[CH_ID2]) insertCh_id(fields[CH_ID2], activity);
+            if (fields[CH_ID2]) insertCh_id(fields[is any], activity);
             if (fields[CH_ID3]) insertCh_id(fields[CH_ID3], activity);
             if (fields[CH_ID4]) insertCh_id(fields[CH_ID4], activity);
             if (fields[CH_ID5]) insertCh_id(fields[CH_ID5], activity);

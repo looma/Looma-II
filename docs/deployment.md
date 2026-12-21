@@ -148,12 +148,45 @@ See `CLAUDE.md`. Apache serves the repository directly at `http://localhost/`. T
 | # | Problem |
 |---|---|
 | 1 | `docker_httpd.conf` redirects `/content` to `https://looma.website/content` and has no alias for `/content`, `/maps2018` and `/ePaath`. Media files do not come from the local disk. |
-| 2 | `launch.sh` does not start Piper. TTS with Piper does not work in Docker. |
+| 2 | Fixed (December 2026): `launch.sh` now starts `piper_server.py` on 127.0.0.1:5002 and starts it again if it stops. Without an OTel collector, Piper writes "Failed to resolve 'looma-otel-collector'" warnings to the log. These warnings do not stop the speech. |
 | 3 | The `looma-search` build uses `context: ..` and `Looma/search-service/Dockerfile`. The repository folder must be named `Looma`. |
 | 4 | `loomanet` and `looma_apache_logs` are external. `docker compose up` fails if they do not exist. |
 | 5 | The `./looma status` command and the Makefile `shell-*` and `logs-*` targets use the names `loomadb` and `loomaweb`. The containers are `looma-db` and `looma-web`. |
 | 6 | `BUILD_NOTES.md` refers to `loomarun.sh` (does not exist) and port 8080. |
 | 7 | `looma-db` does not import the default logins. |
+| 8 | On Windows, a clone made before `.gitattributes` existed can have CRLF line endings in `*.sh` files. Then `launch.sh` fails (`: not found`), `looma-web` restarts again and again, and `mongorestore.sh` does not restore the database. See 3.7. |
+
+### 3.7 Repair a Windows clone with CRLF scripts
+
+1. Find the shell scripts with CRLF endings:
+
+   ```bash
+   git ls-files --eol | grep "w/crlf" | grep "eol=lf"
+   ```
+
+2. For each file, delete it and get it again from git. Git then writes LF endings:
+
+   ```bash
+   git ls-files --eol | grep "w/crlf" | grep "eol=lf" | cut -f2 | while IFS= read -r f; do rm -- "$f"; git checkout -- "$f"; done
+   ```
+
+3. Build the images again:
+
+   ```bash
+   docker compose build
+   ```
+
+4. Remove the database container **and its anonymous volume**. If you keep the volume, MongoDB does not run the restore script again:
+
+   ```bash
+   docker compose rm -sfv looma-db
+   ```
+
+5. Start the stack:
+
+   ```bash
+   docker compose up -d
+   ```
 
 ## 4. ODROID box (`deploy/odroid/looma-installer.sh`)
 

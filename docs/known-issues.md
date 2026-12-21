@@ -24,7 +24,7 @@ Each topic document has its own detailed list. This list gives the problems with
 |---|---|---|
 | F1 | Game editor and history editor do not save | [features.md](features.md), 14 |
 | F2 | Web updater (`looma-updater.php`) | [release-and-updates.md](release-and-updates.md), 7 |
-| F3 | Media files and Piper in Docker | [deployment.md](deployment.md), 3.6 |
+| F3 | Media files in Docker (Piper fixed in December 2026) | [deployment.md](deployment.md), 3.6 |
 | F4 | "Did you mean" on boxes; no LLM in Docker | [ai-and-search.md](ai-and-search.md), 9 |
 | F5 | AI feedback loop | [ai-and-search.md](ai-and-search.md), 7.2 |
 | F6 | `lang_switch` telemetry events refused | [observability.md](observability.md), 6 |

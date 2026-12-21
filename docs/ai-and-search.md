@@ -376,7 +376,7 @@ See [observability.md](observability.md).
 | 3 | The development Compose file has no LLM. Answers in Docker are only quotes or dictionary entries. |
 | 4 | `looma-ai/README.md` says "local content only". The open LLM answer (`llm_open`) is on by default and is not checked. |
 | 5 | The looma-search build needs the repository folder name `Looma` (`context: ..`, `dockerfile: Looma/search-service/Dockerfile`). A folder named `Looma-II` breaks the build. |
-| 6 | `launch.sh` starts `search.py` (old Qdrant service). The file is not copied to `/bin`. Nothing starts Piper in Docker. |
+| 6 | Fixed (December 2026): `launch.sh` started `search.py` (old Qdrant service, never copied to `/bin`) and did not start Piper. Now it starts `piper_server.py` and not `search.py`. |
 | 7 | `load_models.py` and `search.py` at the root are old. The web Dockerfile still runs `load_models.py`. |
 | 8 | `looma-ai/README.md` names `curriculum_chunks`. The code uses `rag_chunks`. The READMEs refer to `hybrid_search.py`, `query_curriculum.py` and `.env.local`, which do not exist. |
 | 9 | `app/rag/context.py` says chunks have about 400 characters. The ingest uses 1200. |

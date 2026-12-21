@@ -46,6 +46,7 @@ PHP 8.1 or later uses `vendorPHP8/autoload.php`. Older PHP uses `vendor/autoload
 | Windows school PC | XAMPP (`C:\xampp`) + WSL | `${DOCUMENTROOT}/Looma` | `Looma System Files/looma PC/httpd.conf` |
 | Looma box, old (ODROID, Ubuntu) | apache2 | `/var/www/html/Looma` | `Looma System Files/looma box/apache2.conf` |
 | Looma box, current (ODROID) | native or Docker | `/var/www/html/Looma` | `deploy/odroid/looma-installer.sh` |
+| Looma Mac (school/kiosk) | Homebrew native, or Docker Desktop | `/usr/local/var/www/Looma` | `deploy/macos/looma-installer.sh` |
 | looma.website | AWS, Bitnami | `/opt/bitnami/apache/htdocs/Looma` | `Looma System Files/looma AWS/` |
 | learning.cehrd.edu.np | Debian apache2 | `/var/www/html/Looma` | `Looma System Files/looma CEHRD/` |
 | India, test | – | – | Only names in `header.php`. No configuration in the repository. |
@@ -257,6 +258,20 @@ Defaults: native install, sidecars in Docker, Piper in Docker, search on, web ro
 | `up` and `down` refuse when `DEPLOY=native` | There is no such check |
 | `core.hooksPath` is already set | It is not set in a new clone |
 | `Dockerfile.piper` is next to the repository | The file is not in the repository |
+
+### 4.x macOS (`deploy/macos/looma-installer.sh`)
+
+This is the same installer for a Mac: the same form, flags, source detection,
+`verify` and `build-bundle`. The full guide is
+[deploy/macos/README-MACOS.md](../deploy/macos/README-MACOS.md). The differences come
+from the operating system:
+
+- Run it as the desktop user, without `sudo`, because Homebrew does not run as root.
+- It uses launchd LaunchAgents (`com.looma.*`) instead of systemd.
+- Piper and the semantic stack run on the host. Docker Desktop cannot give
+  containers host networking.
+- There is no swapfile and no CPU cap. A "never sleep" energy setting is used
+  instead.
 
 ## 5. Apache configuration
 

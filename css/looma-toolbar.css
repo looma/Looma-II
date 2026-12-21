@@ -24,7 +24,12 @@
    toolbar / beside the vertical one, and 'overflow:hidden' cut them off.
    'clip' (unlike 'hidden') lets the other axis stay visible. Inside @supports
    so an engine without 'clip' keeps 'hidden' instead of turning the other axis
-   into 'auto' (a scrollbar on hover). */
+   into 'auto' (a scrollbar on hover).
+   The fallback 'hidden' must come BEFORE the @supports block: the vertical
+   container's 'overflow:hidden' used to sit further down this file, and being
+   later with the same specificity it overrode the @supports rule — so every
+   tooltip of the vertical toolbar was cut at the edge of its column. */
+#toolbar-container-vertical { overflow: hidden; }
 @supports (overflow-x: clip) {
     #toolbar-container {
         overflow-x: clip;
@@ -43,7 +48,6 @@
     flex-wrap:nowrap;
     justify-content: flex-start;
     align-items:center;
-    overflow: hidden;
     background-color: var(--looma-toolbar);
 }
 
@@ -131,6 +135,45 @@ button.flag-vertical {
     transform: scale(1.2,1.2);
     background-color:#888;
     border: 2px solid white;
+}
+
+/* VERTICAL toolbar (the column on the right of PDF/HTML/paint/... pages).
+   The tip rule in looma.css is built for the horizontal toolbar: it pops up
+   ABOVE the button, centered on it. In a narrow column that put the label on
+   top of the previous button (hiding it) and spread it over the whole column.
+   Here the label goes BESIDE the button, to its left, vertically centered, with
+   a small arrow pointing at the button. The zoom is smaller too: at 1.2 the
+   hovered button grew into its neighbours, which sit only 0.2vw apart.
+   Not in portrait below 1200px: css/looma-mobile.css turns this toolbar into a
+   row along the bottom there, and the default "above" placement is right. */
+@media (orientation: landscape), (min-width: 1200px) {
+    #toolbar-container-vertical .toolbar-button.vertical:hover {
+        transform: scale(1.08, 1.08);
+        position: relative;
+        z-index: 2;              /* paint the hovered button over its neighbours */
+    }
+
+    #toolbar-container-vertical button:hover span.tip.yes-show {
+        top: 50%;
+        bottom: auto;
+        right: 100%;
+        left: auto;
+        transform: translate(-12px, -50%);
+        margin: 0;
+        font-size: 1.4em;
+        min-width: 0;
+        padding: 8px 14px;
+    }
+
+    #toolbar-container-vertical button:hover span.tip.yes-show::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 100%;
+        transform: translateY(-50%);
+        border: 8px solid transparent;
+        border-left-color: #000000;
+    }
 }
 
 /* Keep the toolbar above the page content.

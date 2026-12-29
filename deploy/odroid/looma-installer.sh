@@ -6,8 +6,9 @@
 # offline Docker install, the boot-time start/stop used by systemd, and the
 # offline-bundle builders. There is nothing else to copy or call.
 #
-#   sudo ./looma-installer.sh                 # interactive form (navigate + choose)
-#   sudo ./looma-installer.sh install [flags] # scripted install (no form)
+#   sudo ./looma-installer.sh                 # UNATTENDED install with the defaults
+#   sudo ./looma-installer.sh install [flags] # unattended install, flags change defaults
+#   sudo ./looma-installer.sh install --form  # interactive form (navigate + choose)
 #   sudo ./looma-installer.sh up [--build]    # start the stack   (systemd ExecStart)
 #   sudo ./looma-installer.sh down [--volumes]# stop the stack    (systemd ExecStop)
 #        ./looma-installer.sh build-bundle docker|native|all
@@ -464,8 +465,9 @@ usage() {
   cat <<EOF
 Looma ODROID installer — one script, all deployments.
 
-  sudo $0                          interactive form (recommended)
-  sudo $0 install [flags]          scripted install, no form
+  sudo $0                          install UNATTENDED with the defaults (recommended)
+  sudo $0 install [flags]          unattended install; flags change the defaults
+  sudo $0 install --form           interactive form instead (navigate + choose)
   sudo $0 up [--build]             start the stack (used by looma.service)
   sudo $0 down [--volumes]         stop the stack  (--volumes also WIPES data)
   sudo $0 verify                   check that this box works: the app answers, the
@@ -477,7 +479,7 @@ Looma ODROID installer — one script, all deployments.
                                    WITH internet, same arch (arm64) as the odroid
   $0 --help
 
-Install flags (all optional; passing any flag skips the form):
+Install flags (all optional; the install never stops to ask anything):
   --native | --docker     native (the default): Apache/PHP/MongoDB on the host, with
                           zvec + Piper as containers.  docker: the whole app in containers.
   --sidecars docker|host  native only: run the ZVEC STACK as containers (default), or on
@@ -3663,6 +3665,15 @@ cmd_up() {
   # container starts, LOOMA_ZVEC decides whether the app offers the features.
   LOOMA_ZVEC="$WITH_SEARCH"; export LOOMA_ZVEC
   LOOMA_AI="$WITH_AI"; export LOOMA_AI
+  # The MongoDB image this CPU can run (build arg of mongo-dump/Dockerfile): 5.0
+  # dies with SIGILL below ARMv8.2-A — see settle_mongo_series. Only matters when
+  # the image is (re)built; a pre-loaded or already-built loomadb is used as is.
+  if [ -z "${LOOMA_MONGO_IMAGE:-}" ]; then
+    case "$(uname -m)" in
+      aarch64|arm64) grep -qw asimdhp /proc/cpuinfo 2>/dev/null || LOOMA_MONGO_IMAGE=mongo:4.4.29-focal ;;
+    esac
+  fi
+  export LOOMA_MONGO_IMAGE
 
   local app_profiles=() build_args=() pull_args=()
   [ "$WITH_SEARCH" = "1" ] && app_profiles+=(--profile search)
@@ -3774,7 +3785,9 @@ BUILT_ON=$(uname -m) $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
 
   log "building the app images (pulls base images + Piper/voices — needs internet)"
-  ( cd "$SRC_REPO" && docker compose --profile ai build )
+  # MongoDB 4.4 in the bundle: it runs on EVERY arm64 board, the ARMv8.0 ones
+  # (ODROID-N2/N2+) included, which cannot run 5.0 (see settle_mongo_series).
+  ( cd "$SRC_REPO" && LOOMA_MONGO_IMAGE="${LOOMA_MONGO_IMAGE:-mongo:4.4.29-focal}" docker compose --profile ai build )
   # Only vector + metricbeat — the box never runs OpenSearch/Grafana/Coroot/etc.
   # any more (those only run on the data server), so there is nothing else in
   # observability/ worth the bundle size.
@@ -3917,8 +3930,7 @@ EOF
 # install — the form (or the flags), then the chosen deployment
 # ===========================================================================
 cmd_install() {
-  local had_flags=0
-  [ $# -gt 0 ] && had_flags=1
+  local WANT_FORM=0
   while [ $# -gt 0 ]; do case "$1" in
     --docker) DEPLOY=docker; shift;;
     --native) DEPLOY=native; shift;;
@@ -3946,6 +3958,7 @@ cmd_install() {
     --swap-gb) MAKE_SWAP=1; SWAP_GB="$2"; shift 2;;
     --cpu-max-freq) CPU_MAX_FREQ="$2"; shift 2;;
     --bundle-dir) BUNDLE_ROOT="$2"; set_bundle_paths; shift 2;;
+    --form) WANT_FORM=1; shift;;
     -h|--help) usage; exit 0;;
     *) die "unknown option: $1 (see --help)";;
   esac; done
@@ -3954,8 +3967,10 @@ cmd_install() {
   # install that never touches the form still gets it).
   settle_observability
 
-  # No flags on a terminal -> the form. Any flag skips it (scripted installs).
-  if [ "$had_flags" -eq 0 ] && [ -t 0 ]; then
+  # The install runs UNATTENDED: no questions, the defaults (and any flags) decide.
+  # The form only opens when asked for with --form.
+  if [ "$WANT_FORM" = "1" ]; then
+    [ -t 0 ] || die "--form needs a terminal"
     run_form
   fi
 

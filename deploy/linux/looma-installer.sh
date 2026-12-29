@@ -457,7 +457,7 @@ cmd_install() {
   Open:    http://localhost:$APP_PORT/home        (from the network: http://$(hostname -I 2>/dev/null | awk '{print $1}'):$APP_PORT/home)
   Manage:  sudo $WWW/$REPO_DEST_NAME/deploy/linux/looma-installer.sh up | down | status | verify
 EOF
-  [ "$V_FAIL" -eq 0 ]
+  [ "$V_FAIL" -eq 0 ] || exit 1
 }
 
 main() {

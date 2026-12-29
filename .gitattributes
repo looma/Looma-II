@@ -2,3 +2,7 @@
 # CRLF breaks the shebang and `set -o pipefail` with "invalid option name".
 *.sh text eol=lf
 *.bash text eol=lf
+
+# Windows launchers/scripts keep CRLF (cmd.exe needs it).
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

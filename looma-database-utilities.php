@@ -372,7 +372,7 @@ if (function_exists('looma_trace_page')) {
         $query = array('_id' => mongoId($_REQUEST['id']));
         //update this ID (mongoID) in this collection (dbCollection)
 
-        $update = array('$set' => json_decode($_REQUEST["data"]));
+        $update = array('$set' => json_decode(isset($_REQUEST["data"]) ? (string) $_REQUEST["data"] : ""));
 
         $result = mongoUpdate($dbCollection, $query, $update);
 
@@ -389,7 +389,7 @@ if (function_exists('looma_trace_page')) {
     case "deleteField":
 
         $query = array('_id' => mongoId($_REQUEST['id']));
-        $update = array('$unset' => json_decode($_REQUEST["data"]));
+        $update = array('$unset' => json_decode(isset($_REQUEST["data"]) ? (string) $_REQUEST["data"] : ""));
 
         $result = mongoUpdate($dbCollection, $query, $update);
 
@@ -1177,7 +1177,7 @@ if (function_exists('looma_trace_page')) {
                 }
                 looma_otel_end_span($spanCtx, $attrs, $status);
             }
-            $decoded = json_decode($raw_result, true);
+            $decoded = json_decode(is_string($raw_result) ? $raw_result : "", true);
 
             // We expect an array of {source_id, dn, ft, score}. Anything else => no semantic results.
             $semantic_results = array();
@@ -1336,7 +1336,7 @@ if (function_exists('looma_trace_page')) {
             $sTimeout = max(2, (int) round($sBase / 2));
             $sCmd = 'curl -sS --max-time ' . intval($sTimeout) . ' ' . escapeshellarg($sUrl);
             $sRaw = shell_exec($sCmd);
-            $sDec = json_decode($sRaw, true);
+            $sDec = json_decode(is_string($sRaw) ? $sRaw : "", true);
             if (is_array($sDec) && isset($sDec['suggestions']) && is_array($sDec['suggestions'])) {
                 $suggestions = $sDec['suggestions'];
             }

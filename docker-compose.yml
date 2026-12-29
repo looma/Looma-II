@@ -136,6 +136,9 @@ services:
     build:
       context: ./mongo-dump
       dockerfile: Dockerfile
+      args:
+        # 4.4 on arm64 CPUs older than ARMv8.2 (set by the installers; see mongo-dump/Dockerfile).
+        MONGO_IMAGE: "${LOOMA_MONGO_IMAGE:-mongo:5.0.27-focal}"
     image: loomadb:latest
     container_name: looma-db
     ports:
@@ -147,8 +150,12 @@ services:
 
   looma-search:
     build:
-      context: ..
-      dockerfile: Looma/search-service/Dockerfile
+      # Its own folder: the build only needs search_service.py. (It used to be
+      # `context: ..` + `Looma/search-service/Dockerfile`, which required the repo
+      # folder to be named exactly "Looma" and sent the whole parent folder —
+      # content/ included — to the Docker daemon.)
+      context: ./search-service
+      dockerfile: Dockerfile
     image: loomasearch:latest
     container_name: looma-search
     ports:

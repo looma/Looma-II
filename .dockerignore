@@ -27,3 +27,9 @@ search-service-legacy/
 *.zip
 *.7z
 
+
+# Offline install payloads (multi-GB image tars, installers, wheels) and the
+# per-install compose settings never belong in the image.
+deploy/*/offline/
+deploy/*/native-bundle/
+.env

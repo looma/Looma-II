@@ -17,9 +17,15 @@ finishes, the Mac does not need the disk. **Eject it** and use it for the next M
 > uses `sudo` only for the steps that need it: creating `/usr/local/var/www` and
 > changing the energy settings.
 
-With no flags, you get the same **form** as on the ODROID. It uses whiptail if it is
-installed (`brew install newt`). If not, it uses plain text. Nothing changes on the
-Mac until you choose *Review and install*:
+The install is **unattended**: once it runs it asks nothing more (apart from your
+password, once) and uses the defaults, changed by any flags. If the Xcode Command
+Line Tools are missing, it opens Apple's installer and waits for it to finish. Docker
+Desktop's licence is accepted for you. To choose the options in a menu instead, add
+`--form` (whiptail if installed, `brew install newt`, plain text otherwise).
+`../install.sh` runs this script on its own when it detects a Mac. It works on
+**Apple Silicon (arm64) and Intel (x86_64)**. On an Intel Mac, `--search` moves the
+install to Docker Desktop on its own, because torch and zvec publish no macOS
+x86_64 wheels:
 
 ```
 === Looma macOS installer ===
@@ -92,7 +98,7 @@ automatically.
 /Volumes/<DISK>/Looma/Looma/deploy/macos/looma-installer.sh
 ```
 
-Without flags, the form opens. Scripted equivalent:
+Without flags it installs with the defaults. With options:
 
 ```bash
 ./looma-installer.sh install --native                # app + TTS only (default)
@@ -158,8 +164,8 @@ automatic login is off.
 
 | Command | What it does |
 |---|---|
-| `./looma-installer.sh` | Form, then install |
-| `./looma-installer.sh install [flags]` | Scripted install. **Any flag skips the form** |
+| `./looma-installer.sh` | Unattended install with the defaults |
+| `./looma-installer.sh install [flags]` | Unattended install; flags change the defaults. `--form` opens the menu |
 | `./looma-installer.sh up [--build]` | Starts Looma. **Native**: `brew services start` + LaunchAgents. **Docker**: `docker compose up` (what `com.looma.stack` runs at login) |
 | `./looma-installer.sh down [--volumes]` | Stops Looma. `--volumes` only applies to Docker, and it **deletes** the data |
 | `./looma-installer.sh status` | Services, agents, containers, and who is using each port |

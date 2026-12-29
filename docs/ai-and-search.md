@@ -375,7 +375,7 @@ See [observability.md](observability.md).
 | 2 | looma-ai has no `/suggest` endpoint. On a box, "did you mean" gets error 404. |
 | 3 | The development Compose file has no LLM. Answers in Docker are only quotes or dictionary entries. |
 | 4 | `looma-ai/README.md` says "local content only". The open LLM answer (`llm_open`) is on by default and is not checked. |
-| 5 | The looma-search build needs the repository folder name `Looma` (`context: ..`, `dockerfile: Looma/search-service/Dockerfile`). A folder named `Looma-II` breaks the build. |
+| 5 | Fixed (December 2026): looma-search is built from `./search-service`, so any repository folder name works. |
 | 6 | Fixed (December 2026): `launch.sh` started `search.py` (old Qdrant service, never copied to `/bin`) and did not start Piper. Now it starts `piper_server.py` and not `search.py`. |
 | 7 | `load_models.py` and `search.py` at the root are old. The web Dockerfile still runs `load_models.py`. |
 | 8 | `looma-ai/README.md` names `curriculum_chunks`. The code uses `rag_chunks`. The READMEs refer to `hybrid_search.py`, `query_curriculum.py` and `.env.local`, which do not exist. |

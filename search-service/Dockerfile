@@ -11,7 +11,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # NOTE: zvec source vendoring not present in this repo snapshot; install from PyPI instead.
-COPY Looma/search-service/search_service.py /app/search_service.py
+COPY search_service.py /app/search_service.py
 
 RUN python -m pip install --upgrade pip wheel \
     && python -m pip install "setuptools==80.9.0" \

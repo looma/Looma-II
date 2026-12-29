@@ -7,8 +7,9 @@
 # install, the start/stop used at login, the post-install checks and the
 # offline-bundle builders. There is nothing else to copy or call.
 #
-#        ./looma-installer.sh                 # interactive form (navigate + choose)
-#        ./looma-installer.sh install [flags] # scripted install (no form)
+#        ./looma-installer.sh                 # UNATTENDED install with the defaults
+#        ./looma-installer.sh install [flags] # unattended install, flags change defaults
+#        ./looma-installer.sh install --form  # interactive form (navigate + choose)
 #        ./looma-installer.sh up [--build]    # start Looma        (used at login)
 #        ./looma-installer.sh down [--volumes]# stop Looma
 #        ./looma-installer.sh status          # what is running
@@ -269,8 +270,9 @@ usage() {
 Looma macOS installer — one script, all deployments. Run it as the desktop user
 (NOT with sudo); it asks for your password when it needs it.
 
-  $0                          interactive form (recommended)
-  $0 install [flags]          scripted install, no form
+  $0                          install UNATTENDED with the defaults (recommended)
+  $0 install [flags]          unattended install; flags change the defaults
+  $0 install --form           interactive form instead (navigate + choose)
   $0 up [--build]             start Looma (what the login agent runs)
   $0 down [--volumes]         stop Looma (--volumes also WIPES the Docker data)
   $0 status                   show what is running
@@ -282,7 +284,7 @@ Looma macOS installer — one script, all deployments. Run it as the desktop use
                               internet, same CPU (arm64 / x86_64) as the target
   $0 --help
 
-Install flags (all optional; passing any flag skips the form):
+Install flags (all optional; the install never stops to ask anything):
   --native | --docker     native (the default): Homebrew Apache/PHP/MongoDB, Piper
                           and the semantic stack on the Mac itself.
                           docker: the whole app in Docker Desktop.
@@ -683,6 +685,25 @@ settle_install_source() {
 
 settle_stack_flags() { WITH_AI="$WITH_SEARCH"; }
 
+# What this Mac's CPU can run, decided here so the install never stops halfway.
+# Apple Silicon (arm64) runs everything natively. An Intel Mac (x86_64) runs the
+# base app natively too, but NOT the semantic stack: torch stopped publishing
+# macOS x86_64 wheels after 2.2 and zvec only ships macOS arm64 wheels. Docker
+# Desktop builds the same stack as linux/amd64 images, where both exist — so an
+# Intel Mac that asks for search is moved to the Docker deployment on its own.
+settle_cpu() {
+  case "$(uname -m)" in
+    arm64) ;;
+    x86_64)
+      if [ "$WITH_SEARCH" = "1" ] && [ "$DEPLOY" = "native" ]; then
+        warn "Intel Mac + semantic stack: torch/zvec publish no macOS x86_64 wheels."
+        warn "  Installing with Docker Desktop instead (linux/amd64 images have them)."
+        DEPLOY=docker
+      fi ;;
+    *) die "unsupported CPU: $(uname -m) (Looma supports Apple Silicon arm64 and Intel x86_64)" ;;
+  esac
+}
+
 # On when the data server actually answers on its OTLP port, off otherwise —
 # a Mac that cannot reach it would only add a doomed connection to every request.
 settle_observability() {
@@ -724,10 +745,15 @@ preflight() {
   # from being "installed" over itself.)
   [ "$SRC_REPO" != "$WWW/$REPO_NAME" ] || \
     die "this is the installed copy at $SRC_REPO — run the installer from the DISK, not from $WWW"
-  xcode-select -p >/dev/null 2>&1 || {
+  if ! xcode-select -p >/dev/null 2>&1; then
+    # Not fatal: open Apple's installer and WAIT for it, so the install carries on
+    # by itself once the tools are there (no re-run needed).
+    log "installing the Xcode Command Line Tools (accept Apple's dialog; waiting up to 60 min)…"
     xcode-select --install >/dev/null 2>&1 || true
-    die "the Xcode Command Line Tools are missing. A dialog to install them has been
-  opened — finish it, then re-run this installer."; }
+    local i
+    for i in $(seq 1 360); do xcode-select -p >/dev/null 2>&1 && break; sleep 10; done
+    xcode-select -p >/dev/null 2>&1 || die "the Xcode Command Line Tools did not install — run: xcode-select --install"
+  fi
   log "this installer needs administrator rights for a few steps — your password, once:"
   sudo -v || die "sudo is required (an administrator account)"
   # Keep the sudo ticket alive for the whole run (brew and pecl take a while).
@@ -1571,7 +1597,11 @@ ensure_docker_desktop() {
     fi
   fi
   [ -x /Applications/Docker.app/Contents/Resources/bin/docker ] && export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
-  log "starting Docker Desktop (the first start shows its own setup screens — accept them)"
+  # Accept the licence and do the privileged setup now, so the first start does
+  # not stop on Docker's own setup screens waiting for a click.
+  [ -x /Applications/Docker.app/Contents/MacOS/install ] && \
+    sudo /Applications/Docker.app/Contents/MacOS/install --accept-license --user="$TARGET_USER" >/dev/null 2>&1 || true
+  log "starting Docker Desktop"
   wait_docker || die "Docker Desktop did not come up within 3 minutes — open it once by hand, finish its setup, re-run"
   docker compose version >/dev/null 2>&1 || die "docker compose v2 is missing"
   # Start Docker Desktop at login, so Looma's login agent finds it.
@@ -2031,8 +2061,7 @@ cmd_build_bundle() {
 # install — the form (or the flags), then the chosen deployment
 # ===========================================================================
 cmd_install() {
-  local had_flags=0
-  [ $# -gt 0 ] && had_flags=1
+  local WANT_FORM=0
   while [ $# -gt 0 ]; do case "$1" in
     --docker) DEPLOY=docker; shift;;
     --native) DEPLOY=native; shift;;
@@ -2049,6 +2078,7 @@ cmd_install() {
     --remote-obs) WITH_AGENTS=1; REMOTE_OBS_HOST="$2"; OBS_EXPLICIT=1; shift 2;;
     --box-name) BOX_NAME="$2"; shift 2;;
     --bundle-dir) BUNDLE_ROOT="$2"; set_bundle_paths; shift 2;;
+    --form) WANT_FORM=1; shift;;
     # ODROID-only flags: accepted so a shared install command does not die on them.
     --sidecars|--piper|--swap-gb|--cpu-max-freq|--user) warn "$1 does not apply on macOS — ignored"; shift 2;;
     --swap|--no-swap) warn "$1 does not apply on macOS (it manages swap itself) — ignored"; shift;;
@@ -2058,8 +2088,14 @@ cmd_install() {
   esac; done
 
   settle_observability
-  if [ "$had_flags" -eq 0 ] && [ -t 0 ]; then run_form; fi
+  # UNATTENDED: no questions, the defaults (and any flags) decide. The form only
+  # opens when asked for with --form.
+  if [ "$WANT_FORM" = "1" ]; then
+    [ -t 0 ] || die "--form needs a terminal"
+    run_form
+  fi
   case "$DEPLOY" in native|docker) ;; *) die "unknown deployment: $DEPLOY" ;; esac
+  settle_cpu
   settle_stack_flags
   resolve_obs_endpoints
   preflight "install"

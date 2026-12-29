@@ -12,9 +12,11 @@ finishes the box is standalone — **remove the disk** and reuse it on the next 
 sudo /media/odroid/<DISK>/Looma/deploy/odroid/looma-installer.sh
 ```
 
-With no flags you get a **navigable form** (whiptail, with a plain-text fallback):
-each row shows its current value, you pick a row to change it, and nothing happens
-until you choose *Review and install*.
+The install is **unattended**: it asks nothing and uses the defaults, changed by any
+flags. To choose the options in a **navigable form** instead (whiptail, with a
+plain-text fallback), add `--form`. Each row shows its current value, you pick a row
+to change it, and nothing happens until you choose *Review and install*.
+`../install.sh` runs this script on its own when it detects an ODROID.
 
 ```
 === Looma ODROID installer ===
@@ -89,8 +91,8 @@ disk**:
 sudo "/media/odroid/<DISK>/Looma/Looma/deploy/odroid/looma-installer.sh"
 ```
 
-No flags gets you the form. Nothing is touched until you choose *Review and
-install*, so it is safe to look around first.
+No flags installs with the defaults. With `--form`, nothing is touched until you
+choose *Review and install*, so it is safe to look around first.
 
 ### 3. Choose what this box is
 
@@ -140,8 +142,8 @@ next one.
 
 | Command | What it does |
 |---|---|
-| `sudo ./looma-installer.sh` | Interactive form, then install |
-| `sudo ./looma-installer.sh install [flags]` | Scripted install — **any flag skips the form** |
+| `sudo ./looma-installer.sh` | Unattended install with the defaults |
+| `sudo ./looma-installer.sh install [flags]` | Unattended install; flags change the defaults. `--form` opens the menu |
 | `sudo ./looma-installer.sh up [--build]` | Start the stack (this is what `looma.service` runs at boot). **Docker deployment only** — on a box whose `/etc/looma-odroid.env` says `DEPLOY=native` it refuses, and disables the stray `looma.service` that called it |
 | `sudo ./looma-installer.sh down [--volumes]` | Stop it (`--volumes` also **wipes** Mongo/zvec/OpenSearch data). Same native guard as `up` |
 | `sudo ./looma-installer.sh verify` | Check that the box **works**: app answers, content is present *and* reachable over HTTP, and TTS really speaks English + Nepali (printing its latency), and the **right autostart unit for this deployment** is enabled so it still works after a reboot. Runs automatically at the end of every install; exits non-zero if anything failed |

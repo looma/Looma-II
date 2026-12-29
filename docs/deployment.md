@@ -47,6 +47,8 @@ PHP 8.1 or later uses `vendorPHP8/autoload.php`. Older PHP uses `vendor/autoload
 | Looma box, old (ODROID, Ubuntu) | apache2 | `/var/www/html/Looma` | `Looma System Files/looma box/apache2.conf` |
 | Looma box, current (ODROID) | native or Docker | `/var/www/html/Looma` | `deploy/odroid/looma-installer.sh` |
 | Looma Mac (school/kiosk) | Homebrew native, or Docker Desktop | `/usr/local/var/www/Looma` | `deploy/macos/looma-installer.sh` |
+| Linux PC/server (any distribution, amd64/arm64) | Docker Engine | `/opt/looma/Looma` | `deploy/linux/looma-installer.sh` |
+| Windows PC (10/11, amd64/arm64) | Docker Desktop (WSL 2) | `C:\Looma\Looma` | `deploy/windows/install-looma.cmd` |
 | looma.website | AWS, Bitnami | `/opt/bitnami/apache/htdocs/Looma` | `Looma System Files/looma AWS/` |
 | learning.cehrd.edu.np | Debian apache2 | `/var/www/html/Looma` | `Looma System Files/looma CEHRD/` |
 | India, test | – | – | Only names in `header.php`. No configuration in the repository. |
@@ -149,7 +151,7 @@ See `CLAUDE.md`. Apache serves the repository directly at `http://localhost/`. T
 |---|---|
 | 1 | `docker_httpd.conf` redirects `/content` to `https://looma.website/content` and has no alias for `/content`, `/maps2018` and `/ePaath`. Media files do not come from the local disk. |
 | 2 | Fixed (December 2026): `launch.sh` now starts `piper_server.py` on 127.0.0.1:5002 and starts it again if it stops. Without an OTel collector, Piper writes "Failed to resolve 'looma-otel-collector'" warnings to the log. These warnings do not stop the speech. |
-| 3 | The `looma-search` build uses `context: ..` and `Looma/search-service/Dockerfile`. The repository folder must be named `Looma`. |
+| 3 | Fixed (December 2026): `looma-search` is built from `./search-service`, so the repository folder can have any name and the parent folder (with `content/`) is no longer sent to Docker. |
 | 4 | `loomanet` and `looma_apache_logs` are external. `docker compose up` fails if they do not exist. |
 | 5 | The `./looma status` command and the Makefile `shell-*` and `logs-*` targets use the names `loomadb` and `loomaweb`. The containers are `looma-db` and `looma-web`. |
 | 6 | `BUILD_NOTES.md` refers to `loomarun.sh` (does not exist) and port 8080. |
@@ -294,8 +296,8 @@ Defaults: native install, sidecars in Docker, Piper in Docker, search on, web ro
 
 ### 4.x macOS (`deploy/macos/looma-installer.sh`)
 
-This is the same installer for a Mac: the same form, flags, source detection,
-`verify` and `build-bundle`. The full guide is
+This is the same installer for a Mac: the same flags, optional `--form`, source
+detection, `verify` and `build-bundle`. It works on Apple Silicon and Intel. The full guide is
 [deploy/macos/README-MACOS.md](../deploy/macos/README-MACOS.md). The differences come
 from the operating system:
 
@@ -305,6 +307,40 @@ from the operating system:
   containers host networking.
 - There is no swapfile and no CPU cap. A "never sleep" energy setting is used
   instead.
+
+### 4.y One installer for every machine (`deploy/install.sh`)
+
+`deploy/install.sh` looks at the OS and the CPU and runs the matching installer.
+Every installer is **unattended**: once it runs it asks nothing and uses the
+defaults, changed by any flags. The ODROID and Mac installers keep their menu
+behind `--form`.
+
+| Machine | CPU | Installer | How Looma runs |
+|---|---|---|---|
+| Mac | arm64, x86_64 | `deploy/macos/looma-installer.sh` | Homebrew native (default) or Docker Desktop. Intel + `--search` uses Docker. |
+| ODROID | arm64 | `deploy/odroid/looma-installer.sh` | native (default) or Docker |
+| Other Linux | amd64, arm64 | `deploy/linux/looma-installer.sh` | Docker Engine, installed if missing (`get.docker.com`, or the distribution's packages on Arch, openSUSE and Alpine) |
+| Windows 10 2004+ / 11 | amd64, arm64 | `deploy\windows\install-looma.cmd` (double-click) | Docker Desktop on WSL 2. Enables WSL, restarts, and continues by itself after logon |
+
+All Docker images build natively on both CPUs: the base images are multi-arch, and
+Piper, torch and zvec publish Linux builds for amd64 and arm64. MongoDB is the one
+exception. 5.0 needs ARMv8.2-A, so on an arm64 CPU without `asimdhp` in
+`/proc/cpuinfo` (Raspberry Pi 4, ODROID-N2) the installers build `looma-db` from
+`mongo:4.4.29-focal` (`LOOMA_MONGO_IMAGE`, a build argument of
+`mongo-dump/Dockerfile`).
+
+The Linux and Windows installers write their settings into the installed repo's
+`.env` (`COMPOSE_PROFILES`, content paths, `LOOMA_MONGO_IMAGE`, feature flags).
+Docker Compose reads that file on its own, so `docker compose up -d` in the
+installed folder always starts Looma the same way. Looma starts at boot
+(`looma.service` on Linux) or at logon (Docker Desktop autostart plus the `Looma`
+scheduled task on Windows), on `http://localhost:48080/home`.
+
+Offline: `deploy/linux/looma-installer.sh build-bundle` saves the images for its
+CPU into `deploy/linux/offline/looma-images-<arch>.tar`. The Windows installer
+uses the same file name under `deploy\windows\offline\`, plus
+`DockerDesktopInstaller-<arch>.exe`. When an installer finds the file, it loads it
+instead of building.
 
 ## 5. Apache configuration
 

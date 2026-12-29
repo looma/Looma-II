@@ -176,6 +176,21 @@ button.flag-vertical {
     }
 }
 
+/* Floating control buttons (Download, Lookup, Speak, Full Screen, ...) on pages
+   with the VERTICAL toolbar (PDF viewer, exams). looma.css pins them at
+   right:5vw, but the toolbar column is 1/17 of the width (~5.9vw, see the body
+   grid in looma.css) and the page's scrollbar (40px, ::-webkit-scrollbar) sits
+   just left of it — so the buttons covered both. Here they move left of the
+   scrollbar: toolbar column + 40px scrollbar + a gap.
+   Not in fullscreen: the toolbar is not shown there and looma.css docks the
+   buttons at right:22px. Not in narrow portrait: looma-mobile.css turns the
+   toolbar into a bottom row, so there is no column to clear. */
+@media (orientation: landscape), (min-width: 1200px) {
+    body:has(#toolbar-container-vertical) #fullscreen:not(:fullscreen) button.looma-control-button {
+        right: calc(100vw / 17 + 40px + 1.5vw);
+    }
+}
+
 /* Keep the toolbar above the page content.
    looma.css gives #fullscreen position:relative; z-index:1000, so on every page
    that has #fullscreen (dictionary, paint, games, players, ...) the page painted

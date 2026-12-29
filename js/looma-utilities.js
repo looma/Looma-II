@@ -4466,10 +4466,24 @@ var loginname = LOOMA.loggedIn();
                         'captions', 'download', 'next-item', 'prev-item'];
     var GAP = 6; // px between stacked buttons
 
-    function stackKey(el) {
-        if (el.id && STACK_ORDER.indexOf(el.id) !== -1) return el.id;
-        for (var i = 0; i < STACK_ORDER.length; i++) {
-            if (el.classList.contains(STACK_ORDER[i])) return STACK_ORDER[i];
+    // On pages that play a VIDEO the stack is centred vertically instead of
+    // growing up from the bottom corner: subtitles are drawn along the bottom of
+    // the video, and the bottom buttons (Language, Full Screen, Play/Pause)
+    // covered them — worst in fullscreen, where the video fills the screen.
+    // Play/Pause joins the stack there too (alone, its CSS bottom:26vh put it
+    // over the captions as well).
+    var VIDEO_ORDER = ['fullscreen-language', 'fullscreen-control', 'fullscreen-playpause', 'speak', 'lookup',
+                        'show-keyboard', 'captions', 'download', 'next-item', 'prev-item'];
+
+    function hasVideo() {
+        return !!document.querySelector('#fullscreen video');
+    }
+
+    function stackKey(el, order) {
+        order = order || STACK_ORDER;
+        if (el.id && order.indexOf(el.id) !== -1) return el.id;
+        for (var i = 0; i < order.length; i++) {
+            if (el.classList.contains(order[i])) return order[i];
         }
         return null;
     }
@@ -4494,15 +4508,34 @@ var loginname = LOOMA.loggedIn();
     }
 
     function layoutControlButtons() {
+        var video = hasVideo();
+        var order = video ? VIDEO_ORDER : STACK_ORDER;
         var visible = [];
         $('.looma-control-button').each(function () {
-            if (stackKey(this) !== null && $(this).is(':visible')) visible.push(this);
+            if (stackKey(this, order) !== null && $(this).is(':visible')) visible.push(this);
         });
         if (!visible.length) return;
 
         visible.sort(function (a, b) {
-            return STACK_ORDER.indexOf(stackKey(a)) - STACK_ORDER.indexOf(stackKey(b));
+            return order.indexOf(stackKey(a, order)) - order.indexOf(stackKey(b, order));
         });
+
+        if (video) {
+            // Total height of the stack, then start it so it sits in the middle
+            // of the screen (never lower than 2vh above the bottom edge).
+            var total = 0;
+            visible.forEach(function (el) {
+                total += el.getBoundingClientRect().height + GAP;
+            });
+            total -= GAP;
+            var y = Math.max(window.innerHeight * 0.02, (window.innerHeight - total) / 2);
+            anchorKey = null;   // back on a non-video layout, re-read the CSS anchor
+            visible.forEach(function (el) {
+                el.style.bottom = y + 'px';
+                y += el.getBoundingClientRect().height + GAP;
+            });
+            return;
+        }
 
         // Anchor to the first (lowest) visible button's OWN CSS `bottom` —
         // normally #fullscreen-control's, which already differs between

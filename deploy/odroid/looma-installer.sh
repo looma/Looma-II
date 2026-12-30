@@ -1758,7 +1758,14 @@ preflight() {
   [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 ${1:-}"
   id "$TARGET_USER" >/dev/null 2>&1 || die "user '$TARGET_USER' does not exist (use --user)"
   check_source_readable
-  [ -d "$SRC_ROOT/content" ] || die "no content/ next to the repo at $SRC_ROOT"
+  # content/ (the textbooks and media) is NOT required: without it Looma installs
+  # and runs, just with no books/media until content/ is copied into $WWW/content.
+  if [ -d "$SRC_ROOT/content" ]; then HAVE_CONTENT=1; else
+    HAVE_CONTENT=0
+    warn "no content/ next to the repo ($SRC_ROOT/content) — installing WITHOUT the school content."
+    warn "  Looma will run, but books, PDFs, videos and ePaath only appear once content/"
+    warn "  is copied to $WWW/content (re-running this installer with it on the disk does that)."
+  fi
   # Running the INSTALLED copy would rsync $WWW/Looma onto itself with --delete.
   [ "$SRC_REPO" != "$WWW/$REPO_NAME" ] || \
     die "this is the installed copy at $SRC_REPO — run the installer from the DISK, not from $WWW"
@@ -1801,6 +1808,7 @@ make_swap() {
 check_space() {
   # Only meaningful on a box that does NOT already hold the content.
   mkdir -p "$WWW"
+  [ "${HAVE_CONTENT:-1}" = 1 ] || return 0      # nothing to copy, nothing to measure
   local content_dir="$WWW/content" need_kb free_kb
   if [ ! -d "$content_dir" ] || [ "$(du -sk "$content_dir" 2>/dev/null | awk '{print $1}')" -lt 1000000 ]; then
     need_kb=$(du -sk "$SRC_ROOT/content" | awk '{print $1}')
@@ -1811,9 +1819,15 @@ check_space() {
 }
 
 copy_content() {
-  # In place: full copy on a fresh box, incremental (--size-only) if it's already there.
-  log "syncing content -> $WWW/content (in place; --size-only)…"
-  rsync -a --info=progress2 --size-only "$SRC_ROOT/content/" "$WWW/content/"
+  # The folders must exist even without content: Apache aliases and Docker binds point at them.
+  mkdir -p "$WWW/content" "$WWW/content/epaath"
+  if [ -d "$SRC_ROOT/content" ]; then
+    # In place: full copy on a fresh box, incremental (--size-only) if it's already there.
+    log "syncing content -> $WWW/content (in place; --size-only)…"
+    rsync -a --info=progress2 --size-only "$SRC_ROOT/content/" "$WWW/content/"
+  else
+    warn "no content/ on the disk — skipping the content copy ($WWW/content stays empty)"
+  fi
   [ -d "$SRC_ROOT/maps2018" ] && rsync -a --size-only "$SRC_ROOT/maps2018/" "$WWW/maps2018/" || true
 }
 
@@ -3341,8 +3355,10 @@ v_wait_for_app() {
 
 verify_content() {
   local base="$1" dir="$WWW/content" gb probe rel code
-  if [ ! -d "$dir" ]; then
-    v_fail "content is MISSING at $dir — re-run the install with the disk attached"
+  # Installed without content (or not copied yet): a warning, not a failure — the
+  # app itself works. A PARTIAL copy (some content, too little) still fails below.
+  if [ ! -d "$dir" ] || [ "$(du -sk "$dir" 2>/dev/null | awk '{print $1}')" -lt 1024 ]; then
+    v_warn "no school content at $dir — Looma runs without books/media; copy content/ there (or re-run the install with it on the disk)"
     return 0
   fi
 

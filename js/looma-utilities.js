@@ -609,7 +609,41 @@ playMedia : function(button) {
 
             $newButton.click(function() {LOOMA.playMedia(this);});
             $newButton.appendTo(appendToDiv);
+            return $newButton;
         }, // end makeActivityButton()
+
+        //////////////////////////////////////////
+        /////////////  makeButton()  /////////////
+        //////////////////////////////////////////
+        // makeButton(result, appendToDiv): one-argument form used by looma-library.js and
+        // looma-library-search.js. Builds the button with makeActivityButton() (keeps its
+        // thumbnail fallback chain) and adds the extra data-fields that playMedia() reads
+        // (page/len/zoom for PDFs, ch, author, nfn, a plain-string mongoID).
+        makeButton : function(result, appendToDiv) {
+            if (!result || !result.ft) return null;
+
+            var $btn = LOOMA.makeActivityButton(result, result._id, result.db, null, appendToDiv);
+            if (!$btn) return null;
+
+            var mongoID = result.mongoID ? (result.mongoID.$oid || result.mongoID) : null;
+            if (mongoID && typeof mongoID === 'string') $btn.attr('data-mongoid', mongoID);
+
+            if (result.nfn)    $btn.attr('data-nfn',    result.nfn);
+            if (result.ch_id)  $btn.attr('data-ch',     result.ch_id);
+            if (result.author) $btn.attr('data-author', result.author);
+            if (result['play-captions'] === false || result['play-captions'] === 'false')
+                 $btn.attr('data-captions', 'false');
+            else $btn.attr('data-captions', 'true');
+
+            var ft = result.ft;
+            if (ft === 'pdf' || ft === 'chapter' || ft === 'textbook' || ft === 'worksheet') {
+                $btn.attr('data-page', result.pn  || 1);
+                $btn.attr('data-len',  result.len || 999);
+                if (result.zoom) $btn.attr('data-zoom', result.zoom);
+                if (result.npn)  $btn.attr('data-npg',  result.npn);
+            }
+            return $btn;
+        }, // end makeButton()
 
 
         makeActivityButtonFromId: function (id, db, mongoID, appendToDiv) {
@@ -4577,3 +4611,43 @@ var loginname = LOOMA.loggedIn();
     document.addEventListener('fullscreenchange', layoutControlButtons);
     document.addEventListener('webkitfullscreenchange', layoutControlButtons);
 })();
+
+
+// ---- game sound effects (generated with Web Audio, so they work fully offline) ----
+LOOMA._audioCtx = null;
+LOOMA._initAudio = function () {
+    try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!LOOMA._audioCtx) LOOMA._audioCtx = new AC();
+        if (LOOMA._audioCtx.state === 'suspended') LOOMA._audioCtx.resume();
+    } catch (e) { /* no audio available */ }
+};
+// play a short sequence of tones
+LOOMA._tones = function (freqs, type) {
+    LOOMA._initAudio();
+    var ctx = LOOMA._audioCtx;
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    var now = ctx.currentTime, step = 0.13;
+    freqs.forEach(function (f, i) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = f;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        var start = now + i * step;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.5, start + 0.02);
+        gain.gain.linearRampToValueAtTime(0.0001, start + step + 0.05);
+        osc.start(start);
+        osc.stop(start + step + 0.06);
+    });
+};
+// happy rising chime for a right answer, low buzz for a wrong one
+LOOMA.playCorrect = function () { LOOMA._tones([660, 990], 'sine'); };
+LOOMA.playWrong   = function () { LOOMA._tones([220, 165], 'square'); };
+// arm the audio on the first user interaction so it's ready by answer time
+document.addEventListener('click',   LOOMA._initAudio, { once: true });
+document.addEventListener('keydown', LOOMA._initAudio, { once: true });

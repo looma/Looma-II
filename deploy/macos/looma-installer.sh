@@ -738,7 +738,14 @@ preflight() {
   [ "$(id -u)" -ne 0 ] || die "do NOT run this with sudo — Homebrew refuses to run as root.
   Run it as the desktop user:  $SCRIPT_PATH ${1:-}"
   check_source_readable
-  [ -d "$SRC_ROOT/content" ] || die "no content/ next to the repo at $SRC_ROOT"
+  # content/ (the textbooks and media) is NOT required: without it Looma installs
+  # and runs, just with no books/media until content/ is copied into $WWW/content.
+  if [ -d "$SRC_ROOT/content" ]; then HAVE_CONTENT=1; else
+    HAVE_CONTENT=0
+    warn "no content/ next to the repo ($SRC_ROOT/content) — installing WITHOUT the school content."
+    warn "  Looma will run, but books, PDFs, videos and ePaath only appear once content/"
+    warn "  is copied to $WWW/content (re-running this installer with it on the disk does that)."
+  fi
   [ -f "$SRC_REPO/looma-TTS.php" ] || die "the repo at $SRC_REPO does not look like Looma"
   # Running the INSTALLED copy would rsync $WWW/Looma onto itself with --delete.
   # (This is also what keeps a developer Mac whose repo IS /usr/local/var/www/Looma
@@ -773,6 +780,7 @@ prepare_dirs() {
 
 check_space() {
   local content_dir="$WWW/content" need_kb free_kb have_kb
+  [ "${HAVE_CONTENT:-1}" = 1 ] || return 0      # nothing to copy, nothing to measure
   have_kb="$(du -sk "$content_dir" 2>/dev/null | awk '{print $1}' || true)"
   if [ ! -d "$content_dir" ] || [ "${have_kb:-0}" -lt 1000000 ]; then
     need_kb=$(du -sk "$SRC_ROOT/content" | awk '{print $1}')
@@ -783,10 +791,16 @@ check_space() {
 }
 
 copy_content() {
-  log "syncing content -> $WWW/content (in place; --size-only)…"
-  local progress=(--progress)
-  "$RSYNC" --version 2>/dev/null | grep -q 'version 3' && progress=(--info=progress2)
-  "$RSYNC" -a "${progress[@]}" --size-only "$SRC_ROOT/content/" "$WWW/content/"
+  # The folders must exist even without content: Apache aliases and Docker binds point at them.
+  mkdir -p "$WWW/content" "$WWW/content/epaath"
+  if [ -d "$SRC_ROOT/content" ]; then
+    log "syncing content -> $WWW/content (in place; --size-only)…"
+    local progress=(--progress)
+    "$RSYNC" --version 2>/dev/null | grep -q 'version 3' && progress=(--info=progress2)
+    "$RSYNC" -a "${progress[@]}" --size-only "$SRC_ROOT/content/" "$WWW/content/"
+  else
+    warn "no content/ on the disk — skipping the content copy ($WWW/content stays empty)"
+  fi
   [ -d "$SRC_ROOT/maps2018" ] && "$RSYNC" -a --size-only "$SRC_ROOT/maps2018/" "$WWW/maps2018/" || true
   [ -d "$SRC_ROOT/ePaath" ]   && "$RSYNC" -a --size-only "$SRC_ROOT/ePaath/"   "$WWW/ePaath/"   || true
   # Spotlight would otherwise spend hours indexing 80 GB of lesson files.
@@ -1728,7 +1742,12 @@ verify_app() {
 
 verify_content() {
   local base="$1" dir="$WWW/content" gb probe rel code
-  [ -d "$dir" ] || { v_fail "content is MISSING at $dir — re-run the install with the disk attached"; return 0; }
+  # Installed without content (or not copied yet): a warning, not a failure — the
+  # app itself works. A PARTIAL copy (some content, too little) still fails below.
+  if [ ! -d "$dir" ] || [ "$(du -sk "$dir" 2>/dev/null | awk '{print $1}')" -lt 1024 ]; then
+    v_warn "no school content at $dir — Looma runs without books/media; copy content/ there (or re-run the install with it on the disk)"
+    return 0
+  fi
   gb=$(du -sk "$dir" 2>/dev/null | awk '{print int($1/1024/1024)}')
   if [ "${gb:-0}" -lt "$CONTENT_MIN_GB" ]; then
     v_fail "content is only ~${gb} GB at $dir (expected >= ${CONTENT_MIN_GB} GB) — the copy did not finish. Re-run (rsync resumes)"

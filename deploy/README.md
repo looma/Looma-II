@@ -19,6 +19,11 @@ Run it from the install disk, where the repo sits next to `content/` and
 <disk>/maps2018/
 ```
 
+`content/` (the textbooks and media) is **optional**. Without it, Looma still
+installs and runs, but the books, PDFs, videos and ePaath activities are missing.
+To add them later, copy `content/` into the install folder, or run the installer
+again with `content/` on the disk. Only the missing files are copied.
+
 When it finishes, Looma starts on its own after every restart. Open
 **http://localhost:48080/home** on Linux and Windows. On a native Mac or ODROID
 install, open **http://localhost/home**.

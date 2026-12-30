@@ -72,12 +72,15 @@ set_bundle_paths
 # ---------------------------------------------------------------------------
 # Options (defaults; overridden by the form or by flags)
 # ---------------------------------------------------------------------------
-# native = Homebrew Apache/PHP/MongoDB on the Mac, Piper TTS on the host, and —
-# if chosen — the semantic stack (looma-ai + the local LLM) on the host too.
-# Unlike the ODROID, a Mac has a Python that can build torch, and Docker Desktop
-# cannot give containers host networking, so on macOS everything native really
-# is native: no sidecar containers.
+# native = Homebrew Apache/PHP/MongoDB on the Mac. Piper TTS and — if chosen — the
+# semantic stack run on the Mac too by default; SIDECARS=docker / PIPER_MODE=docker
+# put either of them in Docker Desktop instead (same two choices as the ODROID,
+# opposite default: a Mac has a Python that can build torch, and no VM is faster).
 DEPLOY="${DEPLOY:-native}"                 # native | docker
+SIDECARS="${SIDECARS:-host}"               # native only: where the zvec stack runs — host | docker
+PIPER_MODE="${PIPER_MODE:-host}"           # native only: Piper TTS — host | docker
+WITH_CONTENT="${WITH_CONTENT:-1}"          # 0 = do not copy content/ even if the disk has it
+HAVE_CONTENT=0                             # set by settle_content
 OFFLINE="${OFFLINE:-}"                     # ""=auto-detect, 1=disk bundle, 0=internet
 OFFLINE_EXPLICIT=0
 WWW="${WWW:-/usr/local/var/www}"           # install root ON THE MAC
@@ -170,6 +173,8 @@ xml_esc() {  # escape for a plist <string>. sed, not ${s//&/…}: bash 3.2 and 5
   printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
 }
 
+has_files() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null || true)" ]; }
+NO_CHAPTERS_MSG="no content/chapters on this Mac — search covers the database only; re-run the installer once content/ is there"
 file_size() { stat -f%z "$1" 2>/dev/null || echo 0; }
 
 # ---------------------------------------------------------------------------
@@ -290,6 +295,12 @@ Install flags (all optional; the install never stops to ask anything):
                           docker: the whole app in Docker Desktop.
   --search | --no-search  Install the semantic stack (semantic search + AI Assistant
                           + exams). OFF by default — it is the heaviest part.
+  --sidecars host|docker  native only: where the semantic stack runs (default: host;
+                          an Intel Mac always uses docker)
+  --piper host|docker     native only: where Piper TTS runs (default: host)
+  --no-content            Don't copy content/ (books, videos…) even if it is on the
+                          disk. Without content/ on the disk this is automatic:
+                          Looma installs and runs, and content can be added later.
   --offline | --online    Pin the install source. Normally detected: a usable
                           bundle on the disk is used, otherwise the internet.
   --www PATH              Install root (default: $WWW)
@@ -491,8 +502,22 @@ remove_agent() {
 # Interactive form — same navigable menu as the ODROID. whiptail when present
 # (brew install newt), plain text otherwise.
 # ===========================================================================
-USE_TUI=0; command -v whiptail >/dev/null 2>&1 && [ -t 0 ] && USE_TUI=1
+USE_TUI=0
 FORM_TITLE="Looma macOS installer"
+
+# macOS has no whiptail. Offer to install it (it is Homebrew's `newt`), so the form
+# looks like the ODROID's; without Homebrew or internet the plain-text form is used.
+settle_form_ui() {
+  [ -t 0 ] || return 0
+  find_brew || true                       # puts Homebrew's bin on the PATH
+  if ! command -v whiptail >/dev/null 2>&1 && [ -n "$BREW" ] && have_network; then
+    if ui_yesno "Install the small 'newt' package to show this form as a graphical menu? (No = plain text)"; then
+      "$BREW" install newt >/dev/null 2>&1 || warn "could not install newt — using the plain-text form"
+    fi
+  fi
+  if command -v whiptail >/dev/null 2>&1; then USE_TUI=1; fi
+  return 0
+}
 
 ui_input() {  # VAR "prompt" "default"
   local __v="$1" p="$2" d="${3:-}" x
@@ -521,18 +546,25 @@ ui_choose() {  # VAR "title" tag desc tag desc …
     local s; read -rp "Choose [1-${#tags[@]}] (Enter = keep '$cur'): " s || true
     [ -n "${s:-}" ] || return 0
     case "$s" in *[!0-9]*) return 0 ;; esac
-    c="${tags[$((s-1))]:-$cur}"
+    if [ "$s" -lt 1 ] || [ "$s" -gt "${#tags[@]}" ]; then return 0; fi   # bash 3.2 dies on tags[-1]
+    c="${tags[$((s-1))]}"
   fi
   printf -v "$__v" '%s' "$c"
 }
 
 ui_yesno() {
   local q="$1"
-  if [ "$USE_TUI" = 1 ]; then whiptail --title "$FORM_TITLE" --yesno "$q" 16 78
+  if [ "$USE_TUI" = 1 ]; then whiptail --title "$FORM_TITLE" --scrolltext --yesno "$q" 22 78
   else local a; printf '%b\n' "$q"; read -rp "[Y/n]: " a || true; case "${a:-Y}" in [Nn]*) return 1;; *) return 0;; esac; fi
 }
 
 obs_label() { [ "$WITH_AGENTS" = "1" ] && echo "-> ${REMOTE_OBS_HOST:-?}" || echo "none"; }
+content_label() {
+  if [ "$WITH_CONTENT" != 1 ]; then echo "no — install without it"
+  elif [ -d "$SRC_ROOT/content" ]; then echo "yes — copy it from the disk"
+  else echo "not on the disk — install without it"; fi
+}
+where_label() { [ "$1" = docker ] && echo "in Docker" || echo "on the Mac"; }
 box_name_label() { [ -n "$BOX_NAME" ] && echo "$BOX_NAME" || echo "$(hostname -s) (this Mac's hostname)"; }
 
 edit_observability() {
@@ -563,6 +595,9 @@ install_source_label() {
 summary() {
   local row='  %-16s: %s\n'
   printf "$row" "Deployment" "$DEPLOY$([ "$DEPLOY" = native ] && echo ' (Homebrew Apache/PHP/MongoDB + Piper on the Mac)' || echo ' (Docker Desktop)')"
+  [ "$DEPLOY" = native ] && [ "$WITH_SEARCH" = 1 ] && printf "$row" "zvec deploy" "$(where_label "$SIDECARS")"
+  [ "$DEPLOY" = native ] && printf "$row" "piper deploy" "$(where_label "$PIPER_MODE")"
+  printf "$row" "School content" "$(content_label)"
   printf "$row" "Install source" "$(install_source_label)"
   printf "$row" "Observability" "$(obs_label)"
   printf "$row" "Box name (obs)" "$(box_name_label)"
@@ -585,8 +620,12 @@ run_form() {
       "boxname" "Box name (obs tag) .... $(box_name_label)"
       "zvec"    "zvec .................. $(onoff "$WITH_SEARCH")  (search + AI + exams)"
     )
+    [ "$DEPLOY" = "native" ] && rows+=(
+      "zvec deploy"  "zvec deploy ........... $([ "$WITH_SEARCH" = 1 ] && where_label "$SIDECARS" || echo '(turn zvec on first)')"
+      "piper deploy" "piper deploy .......... $(where_label "$PIPER_MODE")" )
     [ "$DEPLOY" = "native" ] && rows+=("mimic" "Mimic TTS ............. $(onoff "$WITH_MIMIC")  (optional, English only)")
     rows+=(
+      "content" "School content ........ $(content_label)"
       "kiosk"   "Kiosk at login ........ $(onoff "$INSTALL_KIOSK")"
       "url"     "Kiosk URL ............. $(kiosk_url)"
       "sleep"   "Never sleep ........... $(yesno "$NO_SLEEP")  (restart after power loss)"
@@ -599,7 +638,7 @@ run_form() {
     if [ "$USE_TUI" = 1 ]; then
       choice=$(whiptail --title "$FORM_TITLE" --default-item "$choice" \
         --menu "Select an option to change it, then choose 'Review and install'." \
-        22 78 12 "${rows[@]}" 3>&1 1>&2 2>&3) || die "cancelled — nothing was changed"
+        23 78 14 "${rows[@]}" 3>&1 1>&2 2>&3) || die "cancelled — nothing was changed"
     else
       echo; echo "=== $FORM_TITLE ==="
       local i=1 tags=() n=0
@@ -625,6 +664,27 @@ run_form() {
       boxname) ui_input BOX_NAME "Name that identifies this Mac in the observability data. Blank = the hostname." "$BOX_NAME" || true ;;
       zvec)    if ui_yesno "Install the zvec stack?\n\nIt provides SEMANTIC SEARCH, the AI ASSISTANT and EXAM GENERATION — one switch, because all three run on it.\n\nIt is the heaviest part of Looma (torch + an index over the whole curriculum). Saying no hides those three features in the app.\n\nPiper TTS is NOT part of this: speech works either way."; then
                  WITH_SEARCH=1; else WITH_SEARCH=0; fi ;;
+      "zvec deploy")
+        if [ "$WITH_SEARCH" != "1" ]; then
+          ui_yesno "zvec is OFF, so there is nothing to place.\n\nTurn zvec on now? It brings semantic search, the AI Assistant and exam generation." \
+            && WITH_SEARCH=1 || true
+          continue
+        fi
+        ui_choose SIDECARS "Where should the zvec stack (search + AI) run?" \
+          "host"   "On the Mac — recommended on Apple Silicon" \
+          "docker" "In Docker Desktop — the only option on an Intel Mac" || true ;;
+      "piper deploy")
+        ui_choose PIPER_MODE "Where should Piper TTS run?" \
+          "host"   "On the Mac — recommended, lightest" \
+          "docker" "In Docker Desktop — the voices are inside the image" || true ;;
+      content)
+        if [ ! -d "$SRC_ROOT/content" ]; then
+          ui_yesno "There is no content/ folder next to the repo:\n  $SRC_ROOT/content\n\nLooma will install and run without books, PDFs and videos. Copy content/ to $WWW/content later, or re-run this installer with it on the disk.\n\nContinue?" || true
+        elif ui_yesno "Copy the school content (books, PDFs, videos — tens of GB) to this Mac?\n\nSay no to install only the software. You can add the content later."; then
+          WITH_CONTENT=1
+        else
+          WITH_CONTENT=0
+        fi ;;
       mimic)   ui_yesno "Install Mimic, the optional English-only TTS engine?\n\nIt is compiled on this Mac (a few minutes). Piper stays the default either way." \
                  && WITH_MIMIC=1 || WITH_MIMIC=0 ;;
       kiosk)   ui_yesno "Open Looma fullscreen (Chrome kiosk) when the user logs in?" && INSTALL_KIOSK=1 || INSTALL_KIOSK=0 ;;
@@ -633,7 +693,8 @@ run_form() {
                  && NO_SLEEP=1 || NO_SLEEP=0 ;;
       root)    ui_input WWW "Install root on the Mac" "$WWW" || true ;;
       QUIT)    die "cancelled — nothing was changed" ;;
-      INSTALL) ui_yesno "Review your choices:\n\n$(summary)\n\nProceed with the install?" && return 0 ;;
+      INSTALL) settle_cpu
+               ui_yesno "Review your choices:\n\n$(summary)\n\nProceed with the install?" && return 0 ;;
     esac
   done
 }
@@ -657,8 +718,16 @@ native_bundle_present() {
   [ -d "$NATIVE_BUNDLE/brew-cache" ] && [ -n "$(ls "$NATIVE_BUNDLE"/piper/piper_macos_*.tar.gz 2>/dev/null || true)" ]
 }
 bundle_where() { [ "$DEPLOY" = native ] && echo "$NATIVE_BUNDLE" || echo "$OFFLINE_DIR"; }
+# Does a NATIVE install put anything in Docker Desktop?
+native_uses_docker() {
+  [ "$DEPLOY" = native ] || return 1
+  [ "$PIPER_MODE" = docker ] && return 0
+  [ "$WITH_SEARCH" = 1 ] && [ "$SIDECARS" = docker ]
+}
 bundle_present() {
-  if [ "$DEPLOY" = native ]; then native_bundle_present; else docker_bundle_present; fi
+  if [ "$DEPLOY" != native ]; then docker_bundle_present; return; fi
+  native_bundle_present || return 1
+  if native_uses_docker; then docker_bundle_present; fi
 }
 
 # A usable bundle on the disk wins, otherwise the network, and a Mac with neither
@@ -688,17 +757,16 @@ settle_stack_flags() { WITH_AI="$WITH_SEARCH"; }
 # What this Mac's CPU can run, decided here so the install never stops halfway.
 # Apple Silicon (arm64) runs everything natively. An Intel Mac (x86_64) runs the
 # base app natively too, but NOT the semantic stack: torch stopped publishing
-# macOS x86_64 wheels after 2.2 and zvec only ships macOS arm64 wheels. Docker
-# Desktop builds the same stack as linux/amd64 images, where both exist — so an
-# Intel Mac that asks for search is moved to the Docker deployment on its own.
+# macOS x86_64 wheels after 2.2 and zvec only ships macOS arm64 wheels. The Linux
+# images have both, so there the stack goes into Docker Desktop on its own; the
+# rest of the app stays where it was asked for.
 settle_cpu() {
   case "$(uname -m)" in
     arm64) ;;
     x86_64)
-      if [ "$WITH_SEARCH" = "1" ] && [ "$DEPLOY" = "native" ]; then
-        warn "Intel Mac + semantic stack: torch/zvec publish no macOS x86_64 wheels."
-        warn "  Installing with Docker Desktop instead (linux/amd64 images have them)."
-        DEPLOY=docker
+      if [ "$WITH_SEARCH" = "1" ] && [ "$DEPLOY" = "native" ] && [ "$SIDECARS" != "docker" ]; then
+        warn "Intel Mac: torch/zvec publish no macOS x86_64 wheels — the zvec stack will run in Docker Desktop."
+        SIDECARS=docker
       fi ;;
     *) die "unsupported CPU: $(uname -m) (Looma supports Apple Silicon arm64 and Intel x86_64)" ;;
   esac
@@ -733,19 +801,27 @@ check_source_readable() {
   (System Settings > Privacy & Security > Files and Folders)."
 }
 
+# content/ (the textbooks and media) is NOT required: without it Looma installs and
+# runs, just with no books/media until content/ is copied into $WWW/content.
+settle_content() {
+  HAVE_CONTENT=0
+  if [ "$WITH_CONTENT" != 1 ]; then
+    log "installing WITHOUT copying the school content (as chosen)"
+  elif [ -d "$SRC_ROOT/content" ]; then
+    HAVE_CONTENT=1; return 0
+  else
+    warn "no content/ next to the repo ($SRC_ROOT/content) — installing WITHOUT the school content."
+  fi
+  log "Looma will run, but books, PDFs, videos and ePaath need content/ in $WWW/content.
+        Copy it there later, or re-run this installer with it on the disk."
+}
+
 preflight() {
   [ "$(uname -s)" = "Darwin" ] || die "this is the macOS installer — on an ODROID use deploy/odroid/looma-installer.sh"
   [ "$(id -u)" -ne 0 ] || die "do NOT run this with sudo — Homebrew refuses to run as root.
   Run it as the desktop user:  $SCRIPT_PATH ${1:-}"
   check_source_readable
-  # content/ (the textbooks and media) is NOT required: without it Looma installs
-  # and runs, just with no books/media until content/ is copied into $WWW/content.
-  if [ -d "$SRC_ROOT/content" ]; then HAVE_CONTENT=1; else
-    HAVE_CONTENT=0
-    warn "no content/ next to the repo ($SRC_ROOT/content) — installing WITHOUT the school content."
-    warn "  Looma will run, but books, PDFs, videos and ePaath only appear once content/"
-    warn "  is copied to $WWW/content (re-running this installer with it on the disk does that)."
-  fi
+  settle_content
   [ -f "$SRC_REPO/looma-TTS.php" ] || die "the repo at $SRC_REPO does not look like Looma"
   # Running the INSTALLED copy would rsync $WWW/Looma onto itself with --delete.
   # (This is also what keeps a developer Mac whose repo IS /usr/local/var/www/Looma
@@ -780,7 +856,7 @@ prepare_dirs() {
 
 check_space() {
   local content_dir="$WWW/content" need_kb free_kb have_kb
-  [ "${HAVE_CONTENT:-1}" = 1 ] || return 0      # nothing to copy, nothing to measure
+  [ "$HAVE_CONTENT" = 1 ] || return 0      # nothing to copy, nothing to measure
   have_kb="$(du -sk "$content_dir" 2>/dev/null | awk '{print $1}' || true)"
   if [ ! -d "$content_dir" ] || [ "${have_kb:-0}" -lt 1000000 ]; then
     need_kb=$(du -sk "$SRC_ROOT/content" | awk '{print $1}')
@@ -792,14 +868,14 @@ check_space() {
 
 copy_content() {
   # The folders must exist even without content: Apache aliases and Docker binds point at them.
-  mkdir -p "$WWW/content" "$WWW/content/epaath"
-  if [ -d "$SRC_ROOT/content" ]; then
+  mkdir -p "$WWW/content/epaath" "$WWW/maps2018"
+  if [ "$HAVE_CONTENT" = 1 ]; then
     log "syncing content -> $WWW/content (in place; --size-only)…"
     local progress=(--progress)
     "$RSYNC" --version 2>/dev/null | grep -q 'version 3' && progress=(--info=progress2)
     "$RSYNC" -a "${progress[@]}" --size-only "$SRC_ROOT/content/" "$WWW/content/"
   else
-    warn "no content/ on the disk — skipping the content copy ($WWW/content stays empty)"
+    log "content/ is not copied — whatever is already in $WWW/content stays as it is"
   fi
   [ -d "$SRC_ROOT/maps2018" ] && "$RSYNC" -a --size-only "$SRC_ROOT/maps2018/" "$WWW/maps2018/" || true
   [ -d "$SRC_ROOT/ePaath" ]   && "$RSYNC" -a --size-only "$SRC_ROOT/ePaath/"   "$WWW/ePaath/"   || true
@@ -830,6 +906,8 @@ REPO_NAME="$REPO_NAME"
 MONGO_FORMULA=$MONGO_FORMULA
 WITH_SEARCH=$WITH_SEARCH
 WITH_AI=$WITH_AI
+SIDECARS=$SIDECARS
+PIPER_MODE=$PIPER_MODE
 WITH_MIMIC=$WITH_MIMIC
 INSTALL_KIOSK=$INSTALL_KIOSK
 KIOSK_URL="$KIOSK_URL"
@@ -1300,9 +1378,18 @@ ai_env() {  # the environment looma-ai runs with, as K=V words
     "OTEL_RESOURCE_ATTRIBUTES=service.name=looma-ai,service.namespace=looma,looma.device_name=$box_name,looma.public_ip=$box_public_ip,looma.geo_city=$box_geo_city,looma.geo_country=$box_geo_country"
 }
 
+start_llm_host() {
+  brew_install llama.cpp || warn "could not install llama.cpp — the assistant will quote sources instead of answering"
+  ensure_llm_model_host
+  local llama; llama="$(command -v llama-server || echo "$BREW_PREFIX/bin/llama-server")"
+  write_agent "$L_LLM" 1 "$LLM_DIR" -- "$llama" -m "$LLM_DIR/$LLM_MODEL_FILE" \
+    --host 127.0.0.1 --port 8091 -t 4 -c 2048 -np 1 --no-webui
+  load_agent "$L_LLM" || true
+}
+
 install_stack_host() {
   local ai_dir="$WWW/$REPO_NAME/looma-ai" envs=() line
-  brew_install "$PY_FORMULA" llama.cpp || warn "could not install $PY_FORMULA / llama.cpp"
+  brew_install "$PY_FORMULA" || warn "could not install $PY_FORMULA"
   mkdir -p "$HF_DIR" "$AI_DATA_DIR"
   [ -d "$NATIVE_BUNDLE/hf" ] && cp -Rn "$NATIVE_BUNDLE"/hf/. "$HF_DIR/" 2>/dev/null || true
 
@@ -1325,11 +1412,7 @@ install_stack_host() {
     fi
   done
 
-  ensure_llm_model_host
-  local llama; llama="$(command -v llama-server || echo "$BREW_PREFIX/bin/llama-server")"
-  write_agent "$L_LLM" 1 "$LLM_DIR" -- "$llama" -m "$LLM_DIR/$LLM_MODEL_FILE" \
-    --host 127.0.0.1 --port 8091 -t 4 -c 2048 -np 1 --no-webui
-  load_agent "$L_LLM" || true
+  start_llm_host
 
   while IFS= read -r line; do envs+=("$line"); done < <(ai_env)
   write_agent "$L_AI" 1 "$ai_dir" ${envs[@]+"${envs[@]}"} -- \
@@ -1346,9 +1429,13 @@ install_stack_host() {
   log "looma-ai answers on 127.0.0.1:8089"
 
   # Chapters as HTML (the ingester skips a PDF whose HTML twin sits next to it).
-  log "ingesting the chapter HTML into the search index…"
-  ( cd "$ai_dir" && env "${envs[@]}" "$VENV/bin/python" scripts/ingest_bulk_content_to_mongo.py --folder chapters ) \
-    && log "chapters ingested" || warn "the chapter ingestion failed — search works, but without chapter text"
+  if has_files "$WWW/content/chapters"; then
+    log "ingesting the chapter HTML into the search index…"
+    ( cd "$ai_dir" && env "${envs[@]}" "$VENV/bin/python" scripts/ingest_bulk_content_to_mongo.py --folder chapters ) \
+      && log "chapters ingested" || warn "the chapter ingestion failed — search works, but without chapter text"
+  else
+    log "$NO_CHAPTERS_MSG"
+  fi
 
   # The indexes build in the BACKGROUND (tens of minutes); looma-ai is restarted
   # when they are done so it loads them.
@@ -1373,6 +1460,212 @@ install_stack_host() {
   else
     log "search indexes already present in $zv"
   fi
+}
+
+# ===========================================================================
+# zvec / Piper in Docker Desktop next to the native app (SIDECARS / PIPER_MODE)
+# ===========================================================================
+# The ODROID's docker-compose.native.yml, for Docker Desktop: no host networking,
+# so the ports are published on 127.0.0.1 (where Apache/PHP looks for them) and the
+# containers reach the Mac's MongoDB and LLM through host.docker.internal, which
+# also reaches services that only listen on the Mac's loopback.
+tpl_native_sidecars() {
+cat <<'EOF'
+# Generated by deploy/macos/looma-installer.sh — re-generated on every install.
+services:
+  looma-piper:
+    profiles: ["piper"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: loomaweb:latest
+    container_name: looma-piper
+    ports:
+      - "127.0.0.1:5002:5002"
+    environment:
+      LOOMA_PIPER_HOST: 0.0.0.0
+      LOOMA_PIPER_PORT: "5002"
+      LOOMA_PIPER_VOICE_DIR: /usr/share/piper
+      LOOMA_PIPER_MAX_WORKERS: "3"
+      LOOMA_PIPER_PREWARM: "1"
+      OTEL_SERVICE_NAME: looma-piper-tts
+      OTEL_EXPORTER_OTLP_ENDPOINT: "@OTEL_ENDPOINT@"
+      OTEL_TRACES_EXPORTER: "@OTEL_TRACES@"
+      OTEL_RESOURCE_ATTRIBUTES: "looma.device_name=@BOX_NAME@,looma.public_ip=@BOX_PUBLIC_IP@,looma.geo_city=@BOX_GEO_CITY@,looma.geo_country=@BOX_GEO_COUNTRY@"
+    command: ["python3", "/usr/local/var/www/Looma/piper_server.py"]
+    restart: unless-stopped
+
+  looma-ai:
+    profiles: ["ai"]
+    build:
+      context: ./looma-ai
+      dockerfile: Dockerfile
+    image: looma-ai:latest
+    container_name: looma-ai
+    ports:
+      - "127.0.0.1:8089:8089"
+    environment:
+      LOOMA_MONGO_URL: mongodb://host.docker.internal:27017
+      LOOMA_MONGO_DB: looma
+      LOOMA_MONGO_COLLECTION: activities
+      LOOMA_SOURCE_ROOT: /looma/content
+      LOOMA_DEVICE: cpu
+      LOOMA_DISABLE_EMBEDDINGS: "0"
+      LOOMA_ENABLE_EMBED_INDEXING: "1"
+      LOOMA_LLM_URL: http://host.docker.internal:8091
+      HF_HOME: /app/data/models/hf
+      TRANSFORMERS_CACHE: /app/data/models/hf
+      OTEL_SERVICE_NAME: looma-ai
+      OTEL_EXPORTER_OTLP_ENDPOINT: "@OTEL_ENDPOINT@"
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: "@OTEL_TRACES@"
+      OTEL_LOGS_EXPORTER: "@OTEL_TRACES@"
+      OTEL_METRICS_EXPORTER: none
+      OTEL_RESOURCE_ATTRIBUTES: "looma.device_name=@BOX_NAME@,looma.public_ip=@BOX_PUBLIC_IP@,looma.geo_city=@BOX_GEO_CITY@,looma.geo_country=@BOX_GEO_COUNTRY@"
+    volumes:
+      - "@WWW@/content:/looma/content"
+      - looma_ai_data:/app/data
+    command: ["python", "scripts/looma_server.py", "--host", "0.0.0.0", "--port", "8089"]
+    restart: unless-stopped
+
+# Shared with the Docker deployment, so switching keeps the index.
+volumes:
+  looma_ai_data:
+    name: looma_ai_data
+    external: true
+EOF
+}
+
+native_compose() {
+  ( cd "$WWW/$REPO_NAME" && docker compose -f docker-compose.native.yml -p looma-native "$@" )
+}
+
+native_profiles() {  # the --profile flags for what runs in Docker, one word per line
+  if [ "$PIPER_MODE" = docker ]; then printf '%s\n' --profile piper; fi
+  if [ "$WITH_SEARCH" = 1 ] && [ "$SIDECARS" = docker ]; then printf '%s\n' --profile ai; fi
+}
+
+# Containers of an earlier native install; the ones still wanted are created again.
+remove_native_sidecars() {
+  local ids
+  docker_ready || return 0
+  ids="$(docker ps -aq --filter label=com.docker.compose.project=looma-native 2>/dev/null || true)"
+  [ -z "$ids" ] || docker rm -f $ids >/dev/null 2>&1 || true
+}
+
+install_sidecars_docker() {
+  local profiles=() line i src build=(--build) pull=()
+  native_uses_docker || return 0
+  ensure_docker_desktop
+  if [ "$OFFLINE" = "1" ]; then
+    build=(); pull=(--pull never)
+    log "loading container images from the offline bundle (large — be patient)…"
+    docker load -i "$OFFLINE_DIR/images/looma-images.tar"
+  fi
+  docker volume inspect looma_ai_data >/dev/null 2>&1 || docker volume create looma_ai_data >/dev/null
+  tpl_native_sidecars | sed -e "s#@WWW@#$WWW#g" \
+    -e "s#@OTEL_ENDPOINT@#$otel_endpoint#g" -e "s#@OTEL_TRACES@#$otel_traces#g" \
+    -e "s#@BOX_NAME@#$box_name#g" -e "s#@BOX_PUBLIC_IP@#$box_public_ip#g" \
+    -e "s#@BOX_GEO_CITY@#$box_geo_city#g" -e "s#@BOX_GEO_COUNTRY@#$box_geo_country#g" \
+    > "$WWW/$REPO_NAME/docker-compose.native.yml"
+  while IFS= read -r line; do profiles+=("$line"); done < <(native_profiles)
+
+  if [ "$WITH_SEARCH" = 1 ] && [ "$SIDECARS" = docker ]; then
+    remove_agent "$L_AI"                  # the container takes over :8089
+    start_llm_host
+  fi
+  log "building and starting the containers (the first build takes a while)…"
+  native_compose "${profiles[@]}" up -d ${build[@]+"${build[@]}"} ${pull[@]+"${pull[@]}"} \
+    || die "the containers failed to start — see the messages above"
+
+  [ "$WITH_SEARCH" = 1 ] && [ "$SIDECARS" = docker ] || return 0
+  for src in "$SRC_ROOT/looma-ai-data" "$SRC_REPO/looma-ai-data" "$NATIVE_BUNDLE/looma-ai-data"; do
+    if [ -d "$src/zvec" ] && ! docker exec looma-ai test -d /app/data/zvec/activities; then
+      log "installing the prebuilt AI/search data from $src"
+      docker stop looma-ai >/dev/null
+      docker run --rm -v looma_ai_data:/data -v "$src:/src:ro" looma-ai:latest cp -a /src/. /data/ \
+        || warn "could not copy the prebuilt data"
+      docker start looma-ai >/dev/null; break
+    fi
+  done
+  for i in $(seq 1 60); do curl -fsS --max-time 5 http://127.0.0.1:8089/health >/dev/null 2>&1 && break; sleep 5; done
+  if ! curl -fsS --max-time 5 http://127.0.0.1:8089/health >/dev/null 2>&1; then
+    warn "looma-ai is NOT answering on :8089 — check: docker logs looma-ai --tail 50"; return 0
+  fi
+  log "looma-ai answers on 127.0.0.1:8089"
+  if has_files "$WWW/content/chapters"; then
+    log "ingesting the chapter HTML into the search index…"
+    docker exec looma-ai python scripts/ingest_bulk_content_to_mongo.py --folder chapters \
+      || warn "the chapter ingestion failed — search works, but without chapter text"
+  else
+    log "$NO_CHAPTERS_MSG"
+  fi
+  if docker exec looma-ai sh -c 'Z=/app/data/zvec; [ -d $Z/activities ] && { [ -d $Z/rag_chunks ] || [ ! -d $Z/curriculum_chunks ]; }'; then
+    log "search indexes already present"
+    return 0
+  fi
+  log "building the search indexes in the background — docker logs -f looma-index-build"
+  docker rm -f looma-index-build >/dev/null 2>&1 || true
+  docker run -d --name looma-index-build -v looma_ai_data:/app/data -e HF_HOME=/app/data/models/hf \
+    -e LOOMA_MONGO_URL=mongodb://host.docker.internal:27017 looma-ai:latest sh -c '
+      Z=/app/data/zvec
+      if [ ! -d $Z/rag_chunks ] && [ -d $Z/curriculum_chunks ]; then
+        cp -r $Z/curriculum_chunks $Z/curriculum_chunks.copy && rm -f $Z/curriculum_chunks.copy/LOCK
+        python scripts/build_rag_index.py --old $Z/curriculum_chunks.copy; rm -rf $Z/curriculum_chunks.copy
+      fi
+      [ -d $Z/activities ] || python scripts/build_activities_index.py' >/dev/null \
+    || { warn "could not start the index build"; return 0; }
+  # looma-ai only loads the indexes when it starts.
+  nohup /bin/bash -c 'docker wait looma-index-build && docker restart looma-ai' \
+    > "$STATE_DIR/logs/index-build.log" 2>&1 &
+}
+
+# ===========================================================================
+# Observability agents (Vector + Metricbeat, always containers)
+# ===========================================================================
+agents_compose() {
+  ( cd "$1" && shift && docker compose -f docker-compose.yml -f docker-compose.odroid.yml -f docker-compose.macos.yml "$@" )
+}
+
+# Take down agents left by an earlier install. Only AGENTS: on a developer Mac the
+# same container names can belong to the full observability stack.
+remove_agents_containers() {
+  docker_ready || return 0
+  docker inspect looma-vector --format '{{.Config.Env}}' 2>/dev/null | grep -q vector-agent.toml || return 0
+  log "stopping the observability agents of the previous install"
+  docker rm -f looma-vector looma-metricbeat >/dev/null 2>&1 || true
+}
+
+start_agents_native() {
+  if [ "$WITH_AGENTS" != "1" ]; then remove_agents_containers; return 0; fi
+  if ! docker_ready; then
+    if [ "$OBS_EXPLICIT" != "1" ]; then
+      log "observability: the app's own traces go to $otel_endpoint; the log/metric agents need Docker Desktop (not running) — skipped"
+      return 0
+    fi
+    # Asked for, so bring Docker Desktop — in a subshell: failing to get it must
+    # not abort an install whose app is already working.
+    log "observability was asked for: its agents run in Docker Desktop"
+    ( ensure_docker_desktop ) || true
+    docker_ready || { warn "no Docker Desktop — only the app's own traces are shipped"; return 0; }
+  fi
+  local build=(--build) pull=()
+  if [ "$OFFLINE" = 1 ]; then
+    build=(); pull=(--pull never)
+    if ! docker image inspect looma-vector:latest >/dev/null 2>&1 && docker_bundle_present; then
+      docker load -i "$OFFLINE_DIR/images/looma-images.tar" || true
+    fi
+  fi
+  log "starting the observability agents (Vector+Metricbeat -> $REMOTE_OBS_HOST)"
+  docker network inspect loomanet >/dev/null 2>&1 || docker network create loomanet >/dev/null
+  LOOMA_VECTOR_CONFIG=/etc/vector/vector-agent.toml LOOMA_VECTOR_SERVER="$LOOMA_VECTOR_SERVER" \
+    LOOMA_APACHE_LOG_DIR="$BREW_PREFIX/var/log/httpd" \
+    LOOMA_METRICBEAT_DOCKER_ENABLED=false LOOMA_METRICBEAT_MONGO_HOST=host.docker.internal \
+    LOOMA_BOX_NAME="$box_name" LOOMA_BOX_IP="$(box_lan_ip)" LOOMA_BOX_PUBLIC_IP="$box_public_ip" \
+    LOOMA_BOX_GEO_CITY="$box_geo_city" LOOMA_BOX_GEO_COUNTRY="$box_geo_country" \
+    agents_compose "$WWW/$REPO_NAME/observability" -p looma-observability \
+      up -d --no-deps ${build[@]+"${build[@]}"} ${pull[@]+"${pull[@]}"} vector metricbeat \
+    || warn "the observability agents did not start — Looma is up regardless"
 }
 
 # ===========================================================================
@@ -1479,6 +1772,7 @@ install_deploy_native() {
 
   log "NATIVE install — root=$WWW state=$STATE_DIR offline=$OFFLINE zvec=$WITH_SEARCH"
   disable_docker_stack
+  remove_native_sidecars
   prepare_dirs
   check_space
 
@@ -1504,7 +1798,12 @@ install_deploy_native() {
   # 5) MongoDB + the dump
   start_mongodb_and_restore
 
-  # 6) Piper on the host: binary + voices + venv + LaunchAgent
+  # 6) What was chosen to run in Docker Desktop (nothing by default)
+  if [ "$PIPER_MODE" = docker ]; then remove_agent "$L_PIPER"; fi
+  install_sidecars_docker
+
+  # 6a) Piper on the host: binary + voices + venv + LaunchAgent
+  if [ "$PIPER_MODE" = host ]; then
   install_piper_host
   make_venv || true
   write_agent "$L_PIPER" 1 "$WWW/$REPO_NAME" \
@@ -1519,13 +1818,15 @@ install_deploy_native() {
     "OTEL_RESOURCE_ATTRIBUTES=service.name=looma-piper-tts,service.namespace=looma,looma.device_name=$box_name" \
     -- "$VENV/bin/python" "$WWW/$REPO_NAME/piper_server.py"
   load_agent "$L_PIPER" || true
+  fi
   local piper_ok=0 i
   for i in $(seq 1 30); do curl -fsS --max-time 5 http://127.0.0.1:5002/health >/dev/null 2>&1 && { piper_ok=1; break; }; sleep 2; done
   if [ "$piper_ok" = "1" ]; then
     log "Piper TTS answers on 127.0.0.1:5002"
   else
     warn "Piper TTS is NOT answering on 127.0.0.1:5002 — the app will not speak. Last lines of its log:"
-    tail -n 15 "$STATE_DIR/logs/$L_PIPER.log" 2>/dev/null | sed 's/^/         /' || true
+    if [ "$PIPER_MODE" = docker ]; then docker logs looma-piper --tail 15 2>&1 | sed 's/^/         /' || true
+    else tail -n 15 "$STATE_DIR/logs/$L_PIPER.log" 2>/dev/null | sed 's/^/         /' || true; fi
   fi
 
   # 6b) Mimic (optional)
@@ -1533,7 +1834,10 @@ install_deploy_native() {
 
   # 7) The semantic stack (optional)
   if [ "$WITH_SEARCH" = "1" ]; then
-    install_stack_host
+    if [ "$SIDECARS" = host ]; then
+      if [ "$PIPER_MODE" = docker ]; then make_venv || true; fi
+      install_stack_host
+    fi
   else
     remove_agent "$L_AI"; remove_agent "$L_LLM"
     log "zvec stack not installed — the app hides search, the AI Assistant and exams"
@@ -1541,22 +1845,8 @@ install_deploy_native() {
   resync_vhost_flags
   write_env_file      # WITH_SEARCH/WITH_AI may have been demoted above
 
-  # 8) Observability agents (they are containers: only if Docker Desktop is here)
-  if [ "$WITH_AGENTS" = "1" ]; then
-    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-      log "starting the observability agents (Vector+Metricbeat -> $REMOTE_OBS_HOST)"
-      docker network inspect loomanet >/dev/null 2>&1 || docker network create loomanet >/dev/null
-      ( cd "$WWW/$REPO_NAME/observability" && LOOMA_VECTOR_CONFIG=/etc/vector/vector-agent.toml \
-          LOOMA_METRICBEAT_DOCKER_ENABLED=false LOOMA_METRICBEAT_MONGO_HOST=host.docker.internal \
-          LOOMA_BOX_NAME="$box_name" LOOMA_BOX_IP="$(box_lan_ip)" LOOMA_BOX_PUBLIC_IP="$box_public_ip" \
-          LOOMA_BOX_GEO_CITY="$box_geo_city" LOOMA_BOX_GEO_COUNTRY="$box_geo_country" \
-          docker compose -p looma-observability -f docker-compose.yml -f docker-compose.odroid.yml \
-          up -d --no-deps $([ "$OFFLINE" = 1 ] || echo --build) vector metricbeat ) \
-        || warn "the observability agents did not start — Looma is up regardless"
-    else
-      log "observability: the app's own traces go to $otel_endpoint; the log/metric agents need Docker Desktop (not running) — skipped"
-    fi
-  fi
+  # 8) Observability agents
+  start_agents_native
 
   # 9) Kiosk, shortcut, energy
   install_kiosk
@@ -1569,7 +1859,7 @@ install_deploy_native() {
   cat <<EOF
 
   App:        curl -I $(kiosk_url)                 (Homebrew Apache on :80)
-  TTS:        curl -s http://127.0.0.1:5002/health        (Piper, LaunchAgent $L_PIPER)
+  TTS:        curl -s http://127.0.0.1:5002/health        (Piper, $(where_label "$PIPER_MODE"))
   AI/search:  curl -s http://127.0.0.1:8089/health        (looma-ai$([ "$WITH_SEARCH" = 1 ] || echo ' — not installed'))
   Services:   brew services list        (httpd, $MONGO_FORMULA)
               launchctl list | grep com.looma
@@ -1586,6 +1876,38 @@ EOF
 # DOCKER install (Docker Desktop)
 # ===========================================================================
 docker_running() { docker info >/dev/null 2>&1; }
+docker_on_path() {
+  local b=/Applications/Docker.app/Contents/Resources/bin
+  if [ -x "$b/docker" ]; then export PATH="$PATH:$b"; fi
+}
+docker_ready() { docker_on_path; command -v docker >/dev/null 2>&1 && docker_running; }
+
+# Docker Desktop only lets containers mount folders on its file-sharing list, and
+# /usr/local/var/www (or /opt/homebrew) is not on it: without this every start fails
+# with "Mounts denied". Returns 0 when it changed the list (Docker must restart).
+share_folders_with_docker() {
+  local f="$HOME/Library/Group Containers/group.com.docker/settings-store.json"
+  /usr/bin/python3 - "$f" "$@" <<'PY'
+import json, os, sys
+path, wanted = sys.argv[1], sys.argv[2:]
+try:
+    with open(path) as fh:
+        conf = json.load(fh)
+except FileNotFoundError:
+    conf = {}
+key = 'FilesharingDirectories'
+have = conf.get(key) or ['/Users', '/Volumes', '/private', '/tmp', '/var/folders']
+add = [w for w in wanted
+       if not any(w == h or w.startswith(h.rstrip('/') + '/') for h in have)]
+if not add:
+    sys.exit(3)
+conf[key] = have + add
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path + '.looma', 'w') as fh:
+    json.dump(conf, fh, indent=2)
+os.replace(path + '.looma', path)
+PY
+}
 
 wait_docker() {
   local i
@@ -1615,6 +1937,15 @@ ensure_docker_desktop() {
   # not stop on Docker's own setup screens waiting for a click.
   [ -x /Applications/Docker.app/Contents/MacOS/install ] && \
     sudo /Applications/Docker.app/Contents/MacOS/install --accept-license --user="$TARGET_USER" >/dev/null 2>&1 || true
+  if share_folders_with_docker "$WWW" "$STATE_DIR" "$BREW_PREFIX/var/log"; then
+    log "Docker Desktop may now mount $WWW, $STATE_DIR and $BREW_PREFIX/var/log"
+    if docker_running; then
+      log "restarting Docker Desktop to apply it"
+      osascript -e 'quit app "Docker"' >/dev/null 2>&1 || true
+      local i; for i in $(seq 1 30); do docker_running || break; sleep 2; done
+      sleep 3
+    fi
+  fi
   log "starting Docker Desktop"
   wait_docker || die "Docker Desktop did not come up within 3 minutes — open it once by hand, finish its setup, re-run"
   docker compose version >/dev/null 2>&1 || die "docker compose v2 is missing"
@@ -1624,7 +1955,7 @@ ensure_docker_desktop() {
 }
 
 install_deploy_docker() {
-  local repo_dest="$WWW/$REPO_NAME" box_name="${BOX_NAME:-$(hostname -s)}"
+  local repo_dest="$WWW/$REPO_NAME" box_name="${BOX_NAME:-$(hostname -s)}" i
   local box_public_ip box_geo_city box_geo_country epaath_dir
   [ -f "$SRC_REPO/docker-compose.yml" ] || die "no docker-compose.yml in $SRC_REPO"
   lookup_box_geo
@@ -1638,13 +1969,11 @@ install_deploy_docker() {
   prepare_dirs
   check_space
   disable_native_stack
+  remove_native_sidecars
+  [ "$WITH_AGENTS" = "1" ] || remove_agents_containers
 
-  # Repo + siblings (the build context) + content.
-  log "copying project files -> $WWW"
-  "$RSYNC" -a --exclude 'content/' --exclude "$REPO_NAME/" --exclude 'looma-env/' --exclude '.claude/' \
-    --exclude '**/.git/' --exclude '**/.venv/' --exclude '**/__pycache__/' --exclude '**/node_modules/' \
-    --exclude '.Spotlight-V100/' --exclude '.Trashes/' --exclude '.fseventsd/' \
-    "$SRC_ROOT/" "$WWW/"
+  # The repo is the whole build context. Never copy the rest of its parent folder:
+  # for a repo cloned into the home folder, that is the user's entire home.
   copy_repo
   copy_content
   epaath_dir="$WWW/content/epaath"
@@ -1677,7 +2006,6 @@ install_deploy_docker() {
   fi
 
   if [ "$WITH_SEARCH" = "1" ]; then
-    local i
     # A prebuilt index on the disk (build-search-artifacts.sh) goes straight into the volume.
     if [ -d "$SRC_REPO/search-index" ]; then
       log "installing the prebuilt search index into the looma_search_index volume"
@@ -1686,7 +2014,9 @@ install_deploy_docker() {
         && docker restart looma-search >/dev/null 2>&1 || warn "could not copy the prebuilt index"
     fi
     for i in $(seq 1 90); do curl -fsS http://localhost:46333/health >/dev/null 2>&1 && break; sleep 5; done
-    if docker ps --format '{{.Names}}' | grep -qx looma-ai; then
+    if ! has_files "$WWW/content/chapters"; then
+      log "$NO_CHAPTERS_MSG"
+    elif docker ps --format '{{.Names}}' | grep -qx looma-ai; then
       log "ingesting the chapter HTML into the search index…"
       docker exec looma-ai python scripts/ingest_bulk_content_to_mongo.py --folder chapters \
         || warn "the chapter ingestion failed — search works, but without chapter text"
@@ -1754,8 +2084,8 @@ verify_content() {
   else
     v_ok "content ~${gb} GB at $dir"
   fi
-  [ -d "$WWW/maps2018" ] && v_ok "maps2018 present" || v_warn "no maps2018 at $WWW/maps2018 — the map activities will not open"
-  if [ -d "$WWW/ePaath" ] || [ -d "$dir/epaath" ]; then v_ok "ePaath present"; else v_warn "no ePaath — the ePaath lessons will not open"; fi
+  has_files "$WWW/maps2018" && v_ok "maps2018 present" || v_warn "no maps2018 at $WWW/maps2018 — the map activities will not open"
+  if has_files "$WWW/ePaath" || has_files "$dir/epaath"; then v_ok "ePaath present"; else v_warn "no ePaath — the ePaath lessons will not open"; fi
   probe="$(find "$dir" -maxdepth 3 -type f \( -name '*.htm' -o -name '*.html' -o -name '*.jpg' \) ! -name '* *' -print 2>/dev/null | head -1 || true)"
   if [ -n "$probe" ]; then
     rel="${probe#"$dir"/}"
@@ -1785,7 +2115,7 @@ verify_tts() {
   if [ "$DEPLOY" = native ]; then
     where="ls -1 $WWW/piper/voices"
     if [ -z "$health" ]; then
-      v_fail "Piper is not answering on :5002 — tail $STATE_DIR/logs/$L_PIPER.log"; return 0
+      v_fail "Piper is not answering on :5002 — $([ "$PIPER_MODE" = docker ] && echo 'docker logs looma-piper' || echo "tail $STATE_DIR/logs/$L_PIPER.log")"; return 0
     fi
     v_ok "Piper is up"
     h_flat="$(printf '%s' "$health" | tr -d ' \n\t')"
@@ -1794,8 +2124,8 @@ verify_tts() {
   fi
   voices="$(curl -fsS --max-time 15 "$base/looma-TTS-voices.php" 2>/dev/null || true)"
   if [ -n "$voices" ]; then
-    en_n=$(printf '%s' "$voices" | grep -o '"language": *"en"' | wc -l | tr -d ' ')
-    ne_n=$(printf '%s' "$voices" | grep -o '"language": *"ne"' | wc -l | tr -d ' ')
+    en_n=$(printf '%s' "$voices" | grep -o '"language": *"en"' | wc -l | tr -d ' ' || true)
+    ne_n=$(printf '%s' "$voices" | grep -o '"language": *"ne"' | wc -l | tr -d ' ' || true)
     if [ "${en_n:-0}" -ge 2 ] && [ "${ne_n:-0}" -ge 2 ]; then v_ok "voices offered: $en_n English, $ne_n Nepali"
     else v_warn "only $en_n English / $ne_n Nepali voice(s) offered — the extra models did not install"; fi
   else
@@ -1813,7 +2143,7 @@ verify_services() {
     else v_fail "MongoDB is NOT answering on 127.0.0.1:27017 — tail -n 20 ${BREW_PREFIX:-/opt/homebrew}/var/log/mongodb/mongo.log"; fi
     if [ "$WITH_AI" = "1" ]; then
       out="$(curl -fsS --max-time 10 http://127.0.0.1:8089/health 2>/dev/null || true)"
-      [ -n "$out" ] && v_ok "looma-ai (search + assistant) is up" || v_warn "looma-ai is not answering on :8089 — tail $STATE_DIR/logs/$L_AI.log"
+      [ -n "$out" ] && v_ok "looma-ai (search + assistant) is up" || v_warn "looma-ai is not answering on :8089 — $([ "$SIDECARS" = docker ] && echo 'docker logs looma-ai' || echo "tail $STATE_DIR/logs/$L_AI.log")"
       curl -fsS --max-time 5 http://127.0.0.1:8091/health >/dev/null 2>&1 \
         && v_ok "the local LLM is up" || v_warn "the local LLM is not answering on :8091 — tail $STATE_DIR/logs/$L_LLM.log"
       pgrep -f looma-build-indexes >/dev/null 2>&1 && v_warn "the search indexes are still building — tail -f $STATE_DIR/logs/index-build.log"
@@ -1826,8 +2156,12 @@ verify_services() {
       "$BREW" services list 2>/dev/null | awk -v n="$s" '$1==n{print $2}' | grep -qE 'started|scheduled' \
         && v_ok "$s starts at login (brew services)" || v_fail "$s is not registered to start at login — $BREW services start $s"
     done
-    [ -f "$LA_DIR/$L_PIPER.plist" ] && agent_loaded "$L_PIPER" \
-      && v_ok "Piper starts at login ($L_PIPER)" || v_fail "Piper's LaunchAgent is not loaded — launchctl bootstrap gui/$UID $LA_DIR/$L_PIPER.plist"
+    if [ "$PIPER_MODE" = docker ]; then
+      v_ok "Piper starts with Docker Desktop (container looma-piper)"
+    else
+      [ -f "$LA_DIR/$L_PIPER.plist" ] && agent_loaded "$L_PIPER" \
+        && v_ok "Piper starts at login ($L_PIPER)" || v_fail "Piper's LaunchAgent is not loaded — launchctl bootstrap gui/$UID $LA_DIR/$L_PIPER.plist"
+    fi
   else
     if [ "$WITH_SEARCH" = "1" ]; then
       out="$(curl -fsS --max-time 10 http://127.0.0.1:46333/health 2>/dev/null || true)"
@@ -1897,6 +2231,13 @@ cmd_up() {
       [ -f "$LA_DIR/$l.plist" ] || continue
       if agent_loaded "$l"; then launchctl kickstart "gui/$UID/$l" >/dev/null 2>&1; else load_agent "$l"; fi
     done
+    if native_uses_docker; then
+      docker_on_path
+      local prof=() line
+      while IFS= read -r line; do prof+=("$line"); done < <(native_profiles)
+      wait_docker && native_compose "${prof[@]}" up -d --no-build \
+        || echo "[looma-up] WARN: the containers (Piper/zvec) did not start" >&2
+    fi
     echo "[looma-up] done."
     return 0
   fi
@@ -1922,9 +2263,9 @@ cmd_up() {
   fi
   if [ "${WITH_AGENTS:-0}" = "1" ]; then
     echo "[looma-up] agents (Vector+Metricbeat -> $LOOMA_VECTOR_SERVER)…"
-    ( cd "$OBS_DIR" && LOOMA_VECTOR_CONFIG=/etc/vector/vector-agent.toml LOOMA_METRICBEAT_DOCKER_ENABLED=true \
-        docker compose -f docker-compose.yml -f docker-compose.odroid.yml up -d --no-deps \
-        ${build[@]+"${build[@]}"} ${pull[@]+"${pull[@]}"} vector metricbeat ) \
+    LOOMA_VECTOR_CONFIG=/etc/vector/vector-agent.toml LOOMA_METRICBEAT_DOCKER_ENABLED=true \
+      LOOMA_APACHE_LOG_DIR="$STATE_DIR/logs" agents_compose "$OBS_DIR" up -d --no-deps \
+        ${build[@]+"${build[@]}"} ${pull[@]+"${pull[@]}"} vector metricbeat \
       || echo "[looma-up] WARN: the agents did not start — the app is up regardless." >&2
   fi
   echo "[looma-up] done."
@@ -1937,13 +2278,16 @@ cmd_down() {
     echo "[looma-down] native: Piper, looma-ai, LLM, httpd, $MONGO_FORMULA…"
     local l; for l in "$L_PIPER" "$L_AI" "$L_LLM"; do launchctl bootout "gui/$UID/$l" >/dev/null 2>&1 || true; done
     [ -n "$BREW" ] && { "$BREW" services stop httpd >/dev/null 2>&1; "$BREW" services stop "$MONGO_FORMULA" >/dev/null 2>&1; } || true
-    echo "[looma-down] done. ('up' — or the next login — starts it again)"
+    if native_uses_docker && docker_ready; then
+      native_compose --profile piper --profile ai stop >/dev/null 2>&1 || true
+    fi
+    echo "[looma-down] done. (run 'up' to start it again)"
     return 0
   fi
   local extra=(); [ "${1:-}" = "--volumes" ] && extra+=(--volumes)
   [ -x /Applications/Docker.app/Contents/Resources/bin/docker ] && export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
   ( cd "$SRC_REPO" && docker compose --profile search --profile ai down ${extra[@]+"${extra[@]}"} ) || true
-  ( cd "$OBS_DIR" && docker compose -f docker-compose.yml -f docker-compose.odroid.yml down ${extra[@]+"${extra[@]}"} ) >/dev/null 2>&1 || true
+  LOOMA_APACHE_LOG_DIR="$STATE_DIR/logs" agents_compose "$OBS_DIR" down ${extra[@]+"${extra[@]}"} >/dev/null 2>&1 || true
   echo "[looma-down] done."
 }
 
@@ -2098,8 +2442,12 @@ cmd_install() {
     --box-name) BOX_NAME="$2"; shift 2;;
     --bundle-dir) BUNDLE_ROOT="$2"; set_bundle_paths; shift 2;;
     --form) WANT_FORM=1; shift;;
+    --sidecars) SIDECARS="$2"; shift 2;;
+    --piper) PIPER_MODE="$2"; shift 2;;
+    --content) WITH_CONTENT=1; shift;;
+    --no-content) WITH_CONTENT=0; shift;;
     # ODROID-only flags: accepted so a shared install command does not die on them.
-    --sidecars|--piper|--swap-gb|--cpu-max-freq|--user) warn "$1 does not apply on macOS — ignored"; shift 2;;
+    --swap-gb|--cpu-max-freq|--user) warn "$1 does not apply on macOS — ignored"; shift 2;;
     --swap|--no-swap) warn "$1 does not apply on macOS (it manages swap itself) — ignored"; shift;;
     --ai|--no-ai) warn "$1 is obsolete: the assistant is part of the zvec stack (--search / --no-search)"; shift;;
     -h|--help) usage; exit 0;;
@@ -2111,8 +2459,11 @@ cmd_install() {
   # opens when asked for with --form.
   if [ "$WANT_FORM" = "1" ]; then
     [ -t 0 ] || die "--form needs a terminal"
+    settle_form_ui
     run_form
   fi
+  case "$SIDECARS"   in docker|host) ;; *) die "--sidecars must be 'host' or 'docker' (got: $SIDECARS)";; esac
+  case "$PIPER_MODE" in docker|host) ;; *) die "--piper must be 'host' or 'docker' (got: $PIPER_MODE)";; esac
   case "$DEPLOY" in native|docker) ;; *) die "unknown deployment: $DEPLOY" ;; esac
   settle_cpu
   settle_stack_flags

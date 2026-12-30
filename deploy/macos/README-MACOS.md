@@ -21,11 +21,12 @@ The install is **unattended**: once it runs it asks nothing more (apart from you
 password, once) and uses the defaults, changed by any flags. If the Xcode Command
 Line Tools are missing, it opens Apple's installer and waits for it to finish. Docker
 Desktop's licence is accepted for you. To choose the options in a menu instead, add
-`--form` (whiptail if installed, `brew install newt`, plain text otherwise).
+`--form`: the same navigable menu as the ODROID's. If the Mac has Homebrew, the form
+offers to install the menu program (`newt`); otherwise it is shown as plain text.
 `../install.sh` runs this script on its own when it detects a Mac. It works on
-**Apple Silicon (arm64) and Intel (x86_64)**. On an Intel Mac, `--search` moves the
-install to Docker Desktop on its own, because torch and zvec publish no macOS
-x86_64 wheels:
+**Apple Silicon (arm64) and Intel (x86_64)**. On an Intel Mac, the zvec stack always
+runs in Docker Desktop, because torch and zvec publish no macOS x86_64 wheels. The
+rest of a native install stays native:
 
 ```
 === Looma macOS installer ===
@@ -33,14 +34,23 @@ x86_64 wheels:
    2) Observability ......... none
    3) Box name (obs tag) .... looma-mac (this Mac's hostname)
    4) zvec .................. off  (search + AI + exams)
-   5) Mimic TTS ............. on  (optional, English only)
-   6) Kiosk at login ........ on
-   7) Kiosk URL ............. http://localhost/home
-   8) Never sleep ........... yes  (restart after power loss)
-   9) Install root .......... /usr/local/var/www
-  10) ==> Review and install
-  11) Quit without changing anything
+   5) zvec deploy ........... (turn zvec on first)
+   6) piper deploy .......... on the Mac
+   7) Mimic TTS ............. on  (optional, English only)
+   8) School content ........ not on the disk — install without it
+   9) Kiosk at login ........ on
+  10) Kiosk URL ............. http://localhost/home
+  11) Never sleep ........... yes  (restart after power loss)
+  12) Install root .......... /usr/local/var/www
+  13) ==> Review and install
+  14) Quit without changing anything
 ```
+
+**`content/` is optional.** Without it next to the repo (for example, a plain `git
+clone`), Looma installs and runs without books, PDFs, videos and ePaath. `--no-content`
+skips the copy even when the disk has it. To add the content later, copy it to
+`/usr/local/var/www/content`, or run the installer again with it on the disk (this also
+adds the chapter text to the semantic search).
 
 ## What is the same as the ODROID, and what is different
 
@@ -59,8 +69,9 @@ the operating system are different:
 | Apache `sites-available/looma.conf` | `$(brew --prefix)/etc/httpd/extra/httpd-looma.conf`, added to `httpd.conf` between two marker lines | `httpd.conf` is backed up to `httpd.conf.looma-backup` |
 | MongoDB 5.0 / 4.4 | `mongodb-community@7.0` | No ARMv8.2 limit on a Mac |
 | PHP 7.4 + `vendor/` | Homebrew PHP 8.x + `vendorPHP8/`, `pecl` mongodb **2.1.x** | `vendorPHP8` needs `ext-mongodb ^2.1` |
-| Piper in Docker or on the host | Piper **on the host** only (`piper_macos_*` from rhasspy/piper `2023.11.14-2`) | Docker Desktop cannot give containers host networking |
-| zvec stack in Docker by default | zvec stack **on the host**: venv with Python 3.11 + `llama.cpp` from Homebrew | torch installs on a Mac. With Docker in between, every request would go through a VM |
+| Piper in Docker by default | Piper **on the host** by default (`piper_macos_*` from rhasspy/piper `2023.11.14-2`); `--piper docker` for the container | No VM in the audio path |
+| zvec stack in Docker by default | zvec stack **on the host** by default: venv with Python 3.11 + `llama.cpp` from Homebrew; `--sidecars docker` for the container (always used on Intel) | torch installs on an Apple Silicon Mac. In Docker, every request goes through a VM |
+| Containers use host networking | Ports published on `127.0.0.1`; containers reach the Mac through `host.docker.internal`. The local LLM always runs on the Mac | Docker Desktop has no host networking by default |
 | Swapfile | — | macOS manages swap itself |
 | CPU frequency cap | **Never sleep** (`pmset`: no sleep, no display sleep, restart after a power cut) | A Mac does not have the ODROID's power problem. A kiosk Mac must not go to sleep |
 | `.desktop` kiosk + Desktop icon | `com.looma.kiosk` (Chrome `--kiosk` at login) + `~/Desktop/Start Looma.command` | |
@@ -136,8 +147,8 @@ Without flags it installs with the defaults. With options:
    (`llama-server` on :8091), `com.looma.ai` on :8089, chapter ingestion, and the
    indexes are **built in the background**. When the build finishes, `looma-ai`
    restarts. If the requirements fail to install, the stack is removed and the app
-   hides the three features (as on the ODROID). This happens on **Intel** Macs:
-   torch no longer has macOS x86_64 wheels, so use `--docker` there.
+   hides the three features (as on the ODROID). With `--sidecars docker`, `looma-ai`
+   is a container instead (`docker-compose.native.yml`, project `looma-native`).
 9. Kiosk at login, a `Start Looma` shortcut on the Desktop, energy settings, and
    `verify`.
 
@@ -183,16 +194,19 @@ ODROID.
 |---|---|
 | `--native` / `--docker` | **native is the default** |
 | `--search` / `--no-search` | Semantic stack (search + AI Assistant + exams). **Off by default** |
+| `--sidecars host\|docker` | Native only: where the zvec stack runs (default `host`) |
+| `--piper host\|docker` | Native only: where Piper runs (default `host`) |
+| `--no-content` | Do not copy `content/`, even if it is on the disk |
 | `--offline` / `--online` | Sets the install source. Normally it is detected automatically |
 | `--www PATH` | Install root (`/usr/local/var/www`) |
 | `--kiosk-url URL` / `--no-kiosk` | Kiosk at login |
 | `--no-mimic` | Do not install Mimic |
 | `--no-energy` | Do not change the sleep settings (for a personal laptop) |
-| `--remote-obs IP` / `--no-observability` | Telemetry. Turned on automatically when the data server answers on `:4318` |
+| `--remote-obs IP` / `--no-observability` | Telemetry. Turned on automatically when the data server answers on `:4318`. The app's traces need nothing else; the log/metric agents (Vector, Metricbeat) are containers, so choosing `--remote-obs` (or "remote" in the form) installs Docker Desktop if it is missing |
 | `--box-name NAME` | The Mac's name in the observability data |
 | `--bundle-dir PATH` | Where the offline bundle is |
 
-ODROID-only flags (`--sidecars`, `--piper`, `--swap*`, `--cpu-max-freq`, `--user`)
+ODROID-only flags (`--swap*`, `--cpu-max-freq`, `--user`)
 are accepted and ignored with a warning, so you can use the same commands on both.
 
 The state directory is `/usr/local/var/looma`. To change it, set
@@ -221,9 +235,11 @@ $(brew --prefix)/etc/httpd/extra/httpd-looma.conf
 inside `looma-web`, as on the ODROID's Docker deployment. The installer:
 
 1. installs Docker Desktop (from the bundle's `Docker.dmg`, or with `brew install
-   --cask docker`), starts it, and sets it to start at login;
+   --cask docker`), adds the install root to its file-sharing list (it restarts Docker
+   Desktop if it was already running), starts it, and sets it to start at login;
 2. stops a previous native deployment (LaunchAgents, `httpd`, MongoDB);
-3. copies the repo, its sibling folders and the content, then writes the env file;
+3. copies the repo and, if present, `content/`, `maps2018/` and `ePaath/`, then writes
+   the env file;
 4. registers `com.looma.stack` (runs `up` at login) **before** the first start, so a
    failed first start recovers at the next login;
 5. `up --build`, then the prebuilt `search-index/` (if it is on the disk) goes into

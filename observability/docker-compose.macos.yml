@@ -1,0 +1,24 @@
+# Observability — macOS overlay (Docker Desktop)
+#
+# Third file, on top of the two the ODROID uses; never alone:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.odroid.yml \
+#     -f docker-compose.macos.yml up -d --no-deps vector metricbeat
+#
+# deploy/macos/looma-installer.sh does this. Docker Desktop runs containers in a
+# Linux VM, so two of the ODROID's bind mounts are wrong on a Mac:
+#   * /var/log/apache2 — Homebrew's Apache logs elsewhere (LOOMA_APACHE_LOG_DIR);
+#   * / as /hostfs     — it is not the Mac's disk, so disk use is not reported.
+# `!override` REPLACES the lists of the other two files instead of merging.
+
+services:
+  vector:
+    volumes: !override
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${LOOMA_APACHE_LOG_DIR:?set by deploy/macos/looma-installer.sh}:/var/log/apache2:ro
+
+  metricbeat:
+    volumes: !override
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      LOOMA_METRICBEAT_DISK_ENABLED: "false"

@@ -303,8 +303,8 @@ from the operating system:
 
 - Run it as the desktop user, without `sudo`, because Homebrew does not run as root.
 - It uses launchd LaunchAgents (`com.looma.*`) instead of systemd.
-- Piper and the semantic stack run on the host. Docker Desktop cannot give
-  containers host networking.
+- Piper and the semantic stack run on the host by default (`--piper docker` /
+  `--sidecars docker` move them to Docker Desktop, as on the ODROID).
 - There is no swapfile and no CPU cap. A "never sleep" energy setting is used
   instead.
 
@@ -317,7 +317,7 @@ behind `--form`.
 
 | Machine | CPU | Installer | How Looma runs |
 |---|---|---|---|
-| Mac | arm64, x86_64 | `deploy/macos/looma-installer.sh` | Homebrew native (default) or Docker Desktop. Intel + `--search` uses Docker. |
+| Mac | arm64, x86_64 | `deploy/macos/looma-installer.sh` | Homebrew native (default) or Docker Desktop. On Intel, the semantic stack always runs in Docker. |
 | ODROID | arm64 | `deploy/odroid/looma-installer.sh` | native (default) or Docker |
 | Other Linux | amd64, arm64 | `deploy/linux/looma-installer.sh` | Docker Engine, installed if missing (`get.docker.com`, or the distribution's packages on Arch, openSUSE and Alpine) |
 | Windows 10 2004+ / 11 | amd64, arm64 | `deploy\windows\install-looma.cmd` (double-click) | Docker Desktop on WSL 2. Enables WSL, restarts, and continues by itself after logon |

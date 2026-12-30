@@ -68,7 +68,8 @@ require_once ('includes/looma-utilities.php');
             $class = classNumber ($game_class);
             $query['cl_lo'] = array('$lte' => (int)$class);
             $query['cl_hi'] = array('$gte' => (int)$class);
-            $query['subject'] = $game_subject;
+            // case-insensitive exact match, so 'Nepali' or 'Social Studies' in a game doc still matches
+            $query['subject'] = mongoRegexOptions('^' . preg_quote($game_subject) . '$', 'i');
 
         //print_r($query);
 
